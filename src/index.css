@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+:root {
+  --bp-navy: #0b132b;
+  --bp-navy-elevated: #131f42;
+  --bp-primary: #1d4ed8;
+  --bp-primary-hover: #1e40af;
+  --bp-cyan: #06b6d4;
+  --bp-bg: #f4f7fb;
+  --bp-surface: #ffffff;
+  --bp-border: #e2e8f0;
+  --bp-promo: #e11d48;
+  --bp-success: #10b981;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bp-bg);
+  color: #0f172a;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+.bp-gradient-tech {
+  background: linear-gradient(135deg, #0b132b 0%, #1d4ed8 55%, #0891b2 100%);
+}
+
+.bp-gradient-accent {
+  background: linear-gradient(135deg, #1d4ed8 0%, #06b6d4 100%);
+}
+
+/* Scrollbar discrète pour méga-menus et tiroirs */
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
