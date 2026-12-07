@@ -226,7 +226,7 @@ export function StoreProvider({ children }) {
     <StoreContext.Provider value={value}>
       {children}
       {/* Toasts */}
-      <div className="fixed top-20 end-4 z-[90] flex flex-col gap-2 pointer-events-none">
+      <div className="fixed top-20 inset-x-3 sm:inset-x-auto sm:end-4 sm:max-w-sm z-[90] flex flex-col gap-2 pointer-events-none">
         {toasts.map((toast) => (
           <div
             key={toast.id}

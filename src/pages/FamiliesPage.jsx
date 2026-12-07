@@ -66,36 +66,42 @@ export default function FamiliesPage() {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {filtered.map((cat) => (
-          <Link
-            key={cat.id}
-            to={`/categorie/${cat.slug}`}
-            className="bg-white rounded-xl border border-[#EAECEF] hover:border-[#1D4ED8]/40 hover:shadow-md overflow-hidden flex flex-col justify-between transition-all group"
-          >
-            <div className="w-full aspect-[4/3] bg-[#ECEFF3] overflow-hidden">
-              <img
-                src={cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
-                alt={getCatLabel(cat, cat.libelle, lang)}
-                className="w-full h-full object-cover object-center scale-[1.06] group-hover:scale-112 transition-transform duration-500 block"
-                loading="lazy"
-              />
-            </div>
-            <div className="p-4 flex-1 flex flex-col justify-between">
-              <div>
-                <h2 className="font-display font-bold text-sm text-[#0F172A] group-hover:text-[#1D4ED8] line-clamp-2">
-                  {getCatLabel(cat, cat.libelle, lang)}
-                </h2>
-                <p className="text-xs text-[#64748B] mt-1">{cat.nb_articles} {t('produits', 'منتوج')}</p>
+        {filtered.map((cat) => {
+          const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
+          const isWhiteV2 = imgSrc.includes('images-articles-v2');
+          return (
+            <Link
+              key={cat.id}
+              to={`/categorie/${cat.slug}`}
+              className="bg-white rounded-xl border border-[#EAECEF] hover:border-[#1D4ED8]/40 hover:shadow-md overflow-hidden flex flex-col justify-between transition-all group"
+            >
+              <div className={`w-full aspect-[4/3] overflow-hidden ${isWhiteV2 ? 'bg-white' : 'bg-[#ECEFF3]'}`}>
+                <img
+                  src={imgSrc}
+                  alt={getCatLabel(cat, cat.libelle, lang)}
+                  className={`w-full h-full object-center group-hover:scale-110 transition-transform duration-500 block ${
+                    isWhiteV2 ? 'object-contain p-1' : 'object-cover scale-[1.06]'
+                  }`}
+                  loading="lazy"
+                />
               </div>
-              <div className="mt-3 pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-bold">
-                <span className="text-[#0F172A]">{t('Dès', 'ابتداءً من')} {formatPrice(cat.prix_min)}</span>
-                <span className="text-[#1D4ED8] inline-flex items-center gap-1">
-                  {t('Voir', 'شوف')} <ArrowRight className="w-3.5 h-3.5 rtl-flip" />
-                </span>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div>
+                  <h2 className="font-display font-bold text-sm text-[#0F172A] group-hover:text-[#1D4ED8] line-clamp-2">
+                    {getCatLabel(cat, cat.libelle, lang)}
+                  </h2>
+                  <p className="text-xs text-[#64748B] mt-1">{cat.nb_articles} {t('produits', 'منتوج')}</p>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-bold">
+                  <span className="text-[#0F172A]">{t('Dès', 'ابتداءً من')} {formatPrice(cat.prix_min)}</span>
+                  <span className="text-[#1D4ED8] inline-flex items-center gap-1">
+                    {t('Voir', 'شوف')} <ArrowRight className="w-3.5 h-3.5 rtl-flip" />
+                  </span>
+                </div>
               </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

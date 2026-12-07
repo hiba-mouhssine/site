@@ -46,7 +46,7 @@ export function MobileCategoriesPage() {
   );
 
   return (
-    <div className="px-3 py-4 space-y-3.5">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden px-3 py-4 space-y-3.5">
       <div className="bg-white rounded-2xl border border-[#EAECEF] p-3.5 space-y-3">
         <div>
           <h1 className="font-display font-extrabold text-lg text-[#0F172A]">
@@ -94,38 +94,42 @@ export function MobileCategoriesPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
-        {filtered.map((cat) => (
-          <Link
-            key={cat.id}
-            to={`/categorie/${cat.slug}`}
-            className="bg-white rounded-xl border border-[#EAECEF] overflow-hidden flex flex-col justify-between shadow-2xs"
-          >
-            <div className="w-full aspect-[16/10] bg-[#ECEFF3] overflow-hidden">
-              <img
-                src={cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
-                alt={getCatLabel(cat, cat.libelle, lang)}
-                className="w-full h-full object-cover object-center block"
-                loading="lazy"
-              />
-            </div>
-            <div className="p-2.5 flex-1 flex flex-col justify-between">
-              <div>
-                <h2 className="text-[12.5px] font-bold text-[#0F172A] leading-snug line-clamp-2">
-                  {getCatLabel(cat, cat.libelle, lang)}
-                </h2>
-                <p className="text-[10.5px] text-[#64748B] mt-1">
-                  {cat.nb_articles} {t('produits', 'منتوج')}
-                </p>
+        {filtered.map((cat) => {
+          const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
+          const isWhiteV2 = imgSrc.includes('images-articles-v2');
+          return (
+            <Link
+              key={cat.id}
+              to={`/categorie/${cat.slug}`}
+              className="bg-white rounded-xl border border-[#EAECEF] overflow-hidden flex flex-col justify-between shadow-2xs min-w-0"
+            >
+              <div className={`w-full aspect-[16/10] overflow-hidden ${isWhiteV2 ? 'bg-white' : 'bg-[#ECEFF3]'}`}>
+                <img
+                  src={imgSrc}
+                  alt={getCatLabel(cat, cat.libelle, lang)}
+                  className={`w-full h-full object-center block ${isWhiteV2 ? 'object-contain p-1' : 'object-cover'}`}
+                  loading="lazy"
+                />
               </div>
-              <div className="mt-2 pt-2 border-t border-[#F1F5F9] flex items-center justify-between text-[11px] font-extrabold">
-                <span className="text-[#0F172A]">
-                  {t('Dès', 'من')} {formatPrice(cat.prix_min)}
-                </span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#1D4ED8] rtl-flip shrink-0" />
+              <div className="p-2.5 flex-1 flex flex-col justify-between">
+                <div>
+                  <h2 className="text-[12.5px] font-bold text-[#0F172A] leading-snug line-clamp-2">
+                    {getCatLabel(cat, cat.libelle, lang)}
+                  </h2>
+                  <p className="text-[10.5px] text-[#64748B] mt-1">
+                    {cat.nb_articles} {t('produits', 'منتوج')}
+                  </p>
+                </div>
+                <div className="mt-2 pt-2 border-t border-[#F1F5F9] flex items-center justify-between text-[11px] font-extrabold">
+                  <span className="text-[#0F172A]">
+                    {t('Dès', 'من')} {formatPrice(cat.prix_min)}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#1D4ED8] rtl-flip shrink-0" />
+                </div>
               </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </div>
   );
@@ -248,7 +252,7 @@ export function MobileShopPage({ mode = 'shop' }) {
       : t('Boutique', 'المتجر');
 
   return (
-    <div className="px-3 py-3 space-y-3">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden px-3 py-3 space-y-3">
       <nav className="text-[11px] text-[#64748B] flex items-center gap-1.5 flex-wrap">
         <Link to="/" className="hover:text-[#1D4ED8]">{t('Accueil', 'الرئيسية')}</Link>
         <span>/</span>
@@ -298,11 +302,11 @@ export function MobileShopPage({ mode = 'shop' }) {
       </div>
 
       {/* Barre sticky Filtres + Tri 2 colonnes */}
-      <div className="grid grid-cols-2 gap-2 sticky top-[102px] z-30 bg-[#F7F8FA] py-1">
+      <div className="grid grid-cols-2 gap-2 sticky top-[104px] z-30 bg-[#F7F8FA] py-1">
         <button
           type="button"
           onClick={() => setFiltersOpen(true)}
-          className="h-9.5 px-3 rounded-xl bg-white border border-[#CBD5E1] text-xs font-extrabold text-[#0F172A] flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+          className="h-10 px-3 rounded-xl bg-white border border-[#CBD5E1] text-xs font-extrabold text-[#0F172A] flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-[#1D4ED8]" />
           <span>{t('Filtres', 'الفلتر')}</span>
@@ -316,7 +320,7 @@ export function MobileShopPage({ mode = 'shop' }) {
         <select
           value={sort}
           onChange={(e) => updateFilter('sort', e.target.value)}
-          className="h-9.5 px-2.5 rounded-xl bg-white border border-[#CBD5E1] text-xs font-bold text-[#0F172A] shadow-2xs focus:outline-none"
+          className="h-10 px-2.5 rounded-xl bg-white border border-[#CBD5E1] text-xs font-bold text-[#0F172A] shadow-2xs focus:outline-none min-w-0"
         >
           <option value="featured">{t('Tri par défaut', 'الترتيب الافتراضي')}</option>
           <option value="popular">{t('Meilleures ventes', 'الأكثر مبيعا')}</option>
@@ -392,7 +396,7 @@ export function MobileShopPage({ mode = 'shop' }) {
 
       {/* Tiroir Filtres Mobile dédié */}
       {filtersOpen && (
-        <div className="fixed inset-0 z-[82] flex justify-center">
+        <div className="fixed inset-0 z-[82] flex justify-center overflow-hidden">
           <div className="fixed inset-0 bg-black/55 backdrop-blur-xs" onClick={() => setFiltersOpen(false)} />
           <div className="relative w-full sm:max-w-[430px] flex justify-start z-10 pointer-events-none">
             <div className="w-[86%] max-w-[330px] bg-white h-full flex flex-col pointer-events-auto shadow-2xl">
@@ -627,7 +631,7 @@ export function MobileProductPage() {
   };
 
   return (
-    <div className="px-3 py-3 pb-20 space-y-4">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden px-3 py-3 pb-20 space-y-4">
       <nav className="text-[11px] text-[#64748B] flex items-center gap-1.5 flex-wrap">
         <Link to="/" className="hover:text-[#1D4ED8]">{t('Accueil', 'الرئيسية')}</Link>
         <span>/</span>
@@ -936,7 +940,7 @@ export function MobileProductPage() {
       )}
 
       {/* Barre Sticky Ajout Panier au-dessus du dock flottant */}
-      <div className="fixed bottom-[64px] left-1/2 -translate-x-1/2 w-[calc(100%-20px)] max-w-[396px] z-30 bg-white/95 backdrop-blur-md border border-[#DBEAFE] shadow-lg rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+      <div className="fixed bottom-[66px] inset-x-2.5 mx-auto max-w-[396px] z-30 bg-white/95 backdrop-blur-md border border-[#DBEAFE] shadow-lg rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <img
           src={produit.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
           alt=""
@@ -963,7 +967,7 @@ export function MobileCartPage() {
   const { cart, cartSummary, updateCartQty, removeFromCart, lang, t, formatPrice } = useStore();
 
   return (
-    <div className="px-3 py-4 space-y-4">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden px-3 py-4 space-y-4">
       <h1 className="font-display font-extrabold text-lg text-[#0F172A]">
         {t(`Mon Panier (${cartSummary.count})`, `السلة ديالي (${cartSummary.count})`)}
       </h1>
@@ -1163,7 +1167,7 @@ export function MobileCheckoutPage() {
   }
 
   return (
-    <div className="px-3 py-4 space-y-4">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden px-3 py-4 space-y-4">
       <h1 className="font-display font-extrabold text-lg text-[#0F172A]">
         {t('Validation de commande', 'تأكيد الطلبية')}
       </h1>

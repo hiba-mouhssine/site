@@ -45,13 +45,36 @@ function ScrollToTop() {
   return null;
 }
 
-function getEditionMode() {
+function getExplicitEdition() {
   if (typeof window === 'undefined') return 'desktop';
   const params = new URLSearchParams(window.location.search);
   const qEd = params.get('edition');
   if (qEd === 'mobile' || qEd === 'desktop') return qEd;
   if (window.__BP_EDITION__ === 'mobile') return 'mobile';
-  return 'desktop';
+  return 'auto';
+}
+
+function useIsMobileEdition() {
+  const mode = getExplicitEdition();
+  const [isNarrow, setIsNarrow] = React.useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 768px)').matches : false
+  );
+
+  useEffect(() => {
+    if (mode !== 'auto' || typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(max-width: 768px)');
+    const onChange = (e) => setIsNarrow(e.matches);
+    setIsNarrow(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [mode]);
+
+  if (mode === 'mobile') return true;
+  if (mode === 'desktop' && typeof window !== 'undefined') {
+    const qEd = new URLSearchParams(window.location.search).get('edition');
+    if (qEd === 'desktop') return false;
+  }
+  return isNarrow;
 }
 
 function AppRoutes({ isMobile }) {
@@ -88,7 +111,7 @@ function AppRoutes({ isMobile }) {
 }
 
 export default function App() {
-  const isMobile = getEditionMode() === 'mobile';
+  const isMobile = useIsMobileEdition();
 
   return (
     <BrowserRouter>

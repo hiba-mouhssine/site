@@ -18,10 +18,16 @@ export function FloatingWhatsApp({ mobileMode = false }) {
       rel="noreferrer"
       aria-label="WhatsApp"
       title={t('Commander sur WhatsApp', 'طلب فالواتساب')}
-      className={`group fixed ${mobileMode ? 'bottom-20 end-4' : 'bottom-20 lg:bottom-5 end-4'} z-40 flex items-center justify-center gap-2 w-12 h-12 hover:w-auto hover:px-4 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-lg shadow-emerald-950/25 transition-all`}
+      className={`group fixed ${
+        mobileMode
+          ? 'bottom-20 end-3 w-11 h-11'
+          : 'bottom-20 lg:bottom-5 end-4 w-12 h-12 hover:w-auto hover:px-4'
+      } z-40 flex items-center justify-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-lg shadow-emerald-950/25 transition-all`}
     >
       <MessageCircle className="w-5 h-5 shrink-0" />
-      <span className="hidden group-hover:inline text-xs font-bold whitespace-nowrap">{t('WhatsApp', 'واتساب')}</span>
+      {!mobileMode && (
+        <span className="hidden group-hover:inline text-xs font-bold whitespace-nowrap">{t('WhatsApp', 'واتساب')}</span>
+      )}
     </a>
   );
 }

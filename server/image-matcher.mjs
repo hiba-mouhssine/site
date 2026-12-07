@@ -1,27 +1,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const IMAGES_DIR = path.resolve(process.cwd(), 'images_articles');
+const IMAGE_SOURCES = [
+  { dir: path.resolve(process.cwd(), 'images_articles'), prefix: '/images-articles' },
+  { dir: path.resolve(process.cwd(), 'images_articles_v2'), prefix: '/images-articles-v2' },
+];
 
-let cachedFiles = null;
+let cachedMap = null;
 let cachedAt = 0;
 
-function getAvailableImages() {
-  if (cachedFiles && Date.now() - cachedAt < 2000) return cachedFiles;
-  try {
-    cachedFiles = fs.readdirSync(IMAGES_DIR).filter((f) => /\.(png|jpe?g|webp|svg)$/i.test(f));
-    cachedAt = Date.now();
-  } catch {
-    cachedFiles = [];
+function getAvailableImagesMap() {
+  if (cachedMap && Date.now() - cachedAt < 2000) return cachedMap;
+  const map = new Map();
+  for (const src of IMAGE_SOURCES) {
+    try {
+      const files = fs.readdirSync(src.dir).filter((f) => /\.(png|jpe?g|webp|svg)$/i.test(f));
+      for (const f of files) {
+        map.set(f.toLowerCase(), `${src.prefix}/${f}`);
+      }
+    } catch {
+      // Dossier absent
+    }
   }
-  return cachedFiles;
+  cachedMap = map;
+  cachedAt = Date.now();
+  return cachedMap;
 }
 
 function img(name) {
-  const hit = getAvailableImages().find((f) => f.toLowerCase() === name.toLowerCase());
-  return hit ? `/images-articles/${hit}` : null;
+  return getAvailableImagesMap().get(String(name || '').toLowerCase()) || null;
 }
 
+// Photos v1 (images_articles)
 const CHARGER = 'adaptateur_chargeur_rapide_67w.png';
 const POWERBANK = 'batterie_externe_30000mah.png';
 const CABLE = 'cable_usb_c_tresse.png';
@@ -31,9 +41,16 @@ const SPEAKER = 'enceinte_bluetooth_rgb.png';
 const WATCH = 'montre_connectee_amoled.png';
 const MOUSE = 'souris_gamer_rgb.png';
 
-// Uniquement les familles pour lesquelles une photo réelle correspond au produit.
-// Toutes les autres reçoivent une illustration neutre de leur catégorie (/img/cat/:id.svg),
-// afin de ne jamais afficher une photo qui ne correspond pas au produit.
+// Photos v2 (images_articles_v2)
+const CAMERA = 'camera_surveillance.png';
+const USB_SD = 'cle_usb_et_carte_memoire.png';
+const PACK_GAMER = 'kb501cm_gamenote_pack_clavier_casque_souris.png';
+const STARRY_SKY = 'kl_12_starry_sky.png';
+const PHONE_STAND = 'rh_1_royal_support_telephone.png';
+const RING_LIGHT = 'ringlight.png';
+const ROUTER_WIFI = 'routeur_wifi_huawei_original.png';
+const TV_BOX = 'tv_box.png';
+
 const CATEGORY_PHOTO = {
   63: CHARGER, 64: CHARGER, 65: CHARGER, 66: CHARGER, 67: CHARGER, 68: CHARGER, 70: CHARGER, 96: CHARGER,
   69: POWERBANK,
@@ -43,6 +60,15 @@ const CATEGORY_PHOTO = {
   81: SPEAKER,
   91: WATCH,
   71: MOUSE, 72: MOUSE,
+  // v2 mappings
+  73: PACK_GAMER, 74: PACK_GAMER, 75: PACK_GAMER,
+  79: PHONE_STAND, 80: PHONE_STAND, 82: PHONE_STAND,
+  83: RING_LIGHT, 84: RING_LIGHT,
+  87: TV_BOX, 97: TV_BOX,
+  89: ROUTER_WIFI,
+  98: USB_SD,
+  102: CAMERA,
+  103: STARRY_SKY,
 };
 
 export function categoryPlaceholder(familleId) {
@@ -58,7 +84,7 @@ export function matchProductImage(id, code, libelle = '', familleId = 0) {
   const fid = Number(familleId);
   const up = String(libelle).toUpperCase();
 
-  // 1. Photo dédiée au SKU / ID si elle existe dans images_articles
+  // 1. Photo dédiée au SKU / ID si elle existe dans l'un des dossiers
   for (const key of [code, String(id)]) {
     if (!key) continue;
     for (const ext of ['png', 'jpg', 'jpeg', 'webp']) {
@@ -67,13 +93,28 @@ export function matchProductImage(id, code, libelle = '', familleId = 0) {
     }
   }
 
-  // 2. Affinage à l'intérieur des familles audio
+  // 2. Correspondances exactes produits phares v2
+  if (Number(id) === 984 || /\bKB\s*501\s*CM\b/i.test(up)) return img(PACK_GAMER) || categoryPlaceholder(fid);
+  if (Number(id) === 1442 || /\b(KL\s*12|STARRY\s*SKY)\b/i.test(up)) return img(STARRY_SKY) || categoryPlaceholder(fid);
+  if (Number(id) === 1112 || /\bRH\s*1\b/i.test(up)) return img(PHONE_STAND) || categoryPlaceholder(fid);
+
+  // 3. Correspondances précises par mots-clés
+  if (/\b(CAMERA|EZVIZ|IMOU|TAPO|DOOM)\b/i.test(up)) return img(CAMERA) || categoryPlaceholder(fid);
+  if (/\b(CLE\s*USB|SANDISK|SANDIK|KING\s*STON|MICRO\s*SD|SDHC|MEMOIR)\b/i.test(up)) return img(USB_SD) || categoryPlaceholder(fid);
+  if (/\b(ROUTEUR|ROUTETR|ROUETR|POINT\s*ACCES|POUINT\s*ACCE|TENDA|MERCUSYS)\b/i.test(up)) return img(ROUTER_WIFI) || categoryPlaceholder(fid);
+  if (/\b(RING\s*LIGHT|TRIPOD|TREPIED|SELFIE)\b/i.test(up)) return img(RING_LIGHT) || categoryPlaceholder(fid);
+  if (/\b(TV\s*BOX|TVBOX|RECEPTEUR|TELECOMMANDE|REMOTE)\b/i.test(up)) return img(TV_BOX) || categoryPlaceholder(fid);
+  if (/\b(SUPPORT)\b/i.test(up) && fid !== 85) return img(PHONE_STAND) || categoryPlaceholder(fid);
+
+  if (fid === 99 && /\b(HDMI|CABLE|VGA|DISPLAY\s*PORT)\b/i.test(up)) return img(CABLE) || categoryPlaceholder(fid);
+
+  // 4. Affinage à l'intérieur des familles audio
   if ([76, 77, 62].includes(fid)) {
     if (/\b(BAFFLE|ENCEINTE|SPEAKER|JBL)\b/.test(up)) return img(SPEAKER) || categoryPlaceholder(fid);
     if (fid === 62 && /\b(CASQUE|HEADSET|AIR\s*MAX)\b/.test(up)) return img(HEADSET) || categoryPlaceholder(fid);
   }
   if (fid === 81 && /\b(KIT|TWS|ECOUTEUR|AIRPODS)\b/.test(up)) return img(EARBUDS) || categoryPlaceholder(fid);
 
-  // 3. Photo de la famille, sinon illustration neutre
+  // 5. Fallback catégorie
   return getCategoryImage(fid);
 }

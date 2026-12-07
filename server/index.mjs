@@ -20,17 +20,23 @@ async function startServer() {
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '2mb' }));
 
-  // Servir les photos produits depuis images_articles/
+  // Servir les photos produits depuis images_articles/ et images_articles_v2/
+  const imgMaxAge = isProd ? '1h' : 0;
   const imagesDir = path.resolve(process.cwd(), 'images_articles');
   if (fs.existsSync(imagesDir)) {
-    const imgMaxAge = isProd ? '1h' : 0;
     app.use('/images-articles', express.static(imagesDir, { maxAge: imgMaxAge }));
     app.use('/images_articles', express.static(imagesDir, { maxAge: imgMaxAge }));
+  }
+  const imagesV2Dir = path.resolve(process.cwd(), 'images_articles_v2');
+  if (fs.existsSync(imagesV2Dir)) {
+    app.use('/images-articles-v2', express.static(imagesV2Dir, { maxAge: imgMaxAge }));
+    app.use('/images_articles_v2', express.static(imagesV2Dir, { maxAge: imgMaxAge }));
   }
 
   // Illustration neutre par catégorie (utilisée quand aucune photo ne correspond au produit)
   app.get('/img/cat/:id.svg', async (req, res) => {
-    const fam = await queryOne('SELECT libelle, groupe_univers FROM familles WHERE id = ?', [Number(req.params.id)]);
+    const cid = Number(req.params.id);
+    const fam = await queryOne('SELECT libelle, groupe_univers FROM familles WHERE id = ?', [cid]);
     const label = String(fam?.libelle || 'Produit').replace(/[<>&"']/g, ' ');
     const palette = {
       'telephones-batteries': ['#E0F2FE', '#0369A1'],
@@ -43,6 +49,16 @@ async function startServer() {
       'tv-reseau-equipement': ['#E2E8F0', '#334155'],
     };
     const [bg, fg] = palette[fam?.groupe_univers] || ['#E2E8F0', '#334155'];
+    const iconMarkup =
+      cid === 104
+        ? '<rect x="345" y="140" width="110" height="165" rx="14"/><rect x="378" y="120" width="44" height="20" rx="4"/><path d="M400 185l-20 40h22l-10 38 28-44h-22z"/>'
+        : cid === 78
+        ? '<rect x="315" y="170" width="170" height="95" rx="34"/><path d="M355 218h36m-18-18v36M440 208h.1m18 18h.1"/>'
+        : cid === 100
+        ? '<rect x="375" y="125" width="50" height="95" rx="25"/><path d="M350 190a50 50 0 0 0 100 0m-50 50v45m-30 0h60"/>'
+        : cid === 105
+        ? '<path d="M435 145a45 45 0 0 0-58 58l-48 48a18 18 0 0 0 25 25l48-48a45 45 0 0 0 58-58l-24 24-22-22z"/>'
+        : '<rect x="350" y="130" width="100" height="170" rx="18"/><path d="M385 270h30"/>';
     const words = label.split(' ');
     const lines = [];
     let cur = '';
@@ -51,7 +67,7 @@ async function startServer() {
     }
     if (cur.trim()) lines.push(cur.trim());
     const text = lines.slice(0, 3).map((l, i) => `<text x="400" y="${350 + i * 38}" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="${fg}">${l}</text>`).join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="${bg}"/><g fill="none" stroke="${fg}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" opacity=".85"><rect x="350" y="130" width="100" height="170" rx="18"/><path d="M385 270h30"/></g>${text}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="${bg}"/><g fill="none" stroke="${fg}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" opacity=".85">${iconMarkup}</g>${text}</svg>`;
     res.type('image/svg+xml').set('Cache-Control', isProd ? 'public, max-age=3600' : 'no-cache').send(svg);
   });
 

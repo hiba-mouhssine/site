@@ -87,16 +87,16 @@ export default function MobileShell({ children }) {
     }`;
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] sm:bg-[#E2E8F0] flex justify-center">
-      <div className="w-full sm:max-w-[430px] min-h-screen bg-[#F7F8FA] sm:shadow-2xl flex flex-col relative pb-22 overflow-x-clip">
+    <div className="w-full max-w-full min-h-screen bg-[#F7F8FA] sm:bg-[#E2E8F0] block sm:flex sm:justify-center overflow-x-hidden">
+      <div className="w-full max-w-full sm:max-w-[430px] min-w-0 min-h-screen bg-[#F7F8FA] sm:shadow-2xl flex flex-col relative pb-24 overflow-x-hidden">
         {/* 1. Bannière Top SAV (façon iboga .ib-service) */}
-        <div className="bg-[#0B132B] text-white px-3 py-1.5 border-b-2 border-[#06B6D4] flex items-center justify-between gap-2">
+        <div className="bg-[#0B132B] text-white px-3 py-2 border-b-2 border-[#06B6D4] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-7 h-7 rounded-full bg-[#1D4ED8] text-[#38BDF8] flex items-center justify-center shrink-0">
               <Headphones className="w-3.5 h-3.5" />
             </span>
             <div className="min-w-0">
-              <div className="text-[9.5px] font-bold text-slate-300 leading-none truncate">
+              <div className="text-[9.5px] font-bold text-slate-300 leading-snug truncate">
                 {t('MEILLEUR SAV AU MAROC', 'أفضل خدمة ما بعد البيع بالمغرب')}
               </div>
               <div className="text-[11.5px] font-extrabold text-white leading-tight mt-0.5 truncate">
@@ -118,7 +118,7 @@ export default function MobileShell({ children }) {
         {/* 2. En-tête WoodMart Mobile Sticky 2 rangées */}
         <header className="sticky top-0 z-40 shadow-xs">
           {/* Rangée A: Menu / Logo centré / Favoris + Panier */}
-          <div className="bg-white border-b border-[#EAECEF] h-13 px-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div className="bg-white border-b border-[#EAECEF] h-13 px-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
             <div className="justify-self-start">
               <button
                 type="button"
@@ -164,7 +164,7 @@ export default function MobileShell({ children }) {
           <div className="bg-[#1D4ED8] px-3 py-2 relative">
             <form
               onSubmit={handleSearch}
-              className="bg-white rounded-full h-9.5 flex items-center ps-3.5 pe-1 shadow-xs"
+              className="bg-white rounded-full h-10 flex items-center ps-3.5 pe-1 shadow-xs"
             >
               <input
                 type="text"
@@ -240,7 +240,7 @@ export default function MobileShell({ children }) {
         </header>
 
         {/* Contenu Principal */}
-        <main className="flex-1">{children}</main>
+        <main className="flex-1 w-full max-w-full min-w-0 overflow-x-hidden">{children}</main>
 
         {/* 4. Pied de page mobile structuré (façon iboga.ma) */}
         <footer className="bg-[#0B132B] text-slate-300 mt-6 pt-6 pb-8 px-4 space-y-5">
@@ -346,7 +346,7 @@ export default function MobileShell({ children }) {
         {/* 5. Dock flottant en verre sombre façon iboga.ma */}
         <nav
           aria-label={t('Navigation mobile', 'شريط التنقل')}
-          className="fixed bottom-2.5 left-1/2 -translate-x-1/2 w-[calc(100%-20px)] max-w-[396px] z-40 h-[54px] rounded-full bg-[#0B132B]/92 backdrop-blur-md border border-white/15 shadow-[0_8px_24px_rgba(11,19,43,0.35)] grid grid-cols-5 gap-0.5 p-1"
+          className="fixed bottom-2.5 inset-x-2.5 mx-auto max-w-[396px] z-40 h-[54px] rounded-full bg-[#0B132B]/92 backdrop-blur-md border border-white/15 shadow-[0_8px_24px_rgba(11,19,43,0.35)] grid grid-cols-5 gap-0.5 p-1"
         >
           <Link to="/" className={dockCls(pathname === '/')}>
             <Home className="w-4.5 h-4.5" />
@@ -379,7 +379,7 @@ export default function MobileShell({ children }) {
 
         {/* 3. Tiroir latéral WoodMart Dual-Tab (Catégories par univers / Menu) */}
         {drawerOpen && (
-          <div className="fixed inset-0 z-[80] flex justify-center">
+          <div className="fixed inset-0 z-[80] flex justify-center overflow-hidden">
             <div className="fixed inset-0 bg-black/55 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} />
             <div className="relative w-full sm:max-w-[430px] flex justify-start z-10 pointer-events-none">
               <div className="w-[84%] max-w-[320px] bg-white h-full flex flex-col pointer-events-auto shadow-2xl">

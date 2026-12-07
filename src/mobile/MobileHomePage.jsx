@@ -44,7 +44,7 @@ const MOBILE_SLIDES = [
   },
 ];
 
-const CURATED_CAT_IDS = [65, 69, 58, 62, 76, 81, 91, 72, 94, 80, 83, 89];
+const CURATED_CAT_IDS = [65, 69, 58, 98, 62, 81, 91, 75, 82, 83, 87, 89, 102];
 
 export default function MobileHomePage() {
   const { familles, marques, lang, t } = useStore();
@@ -91,9 +91,9 @@ export default function MobileHomePage() {
   const slide = MOBILE_SLIDES[slideIdx];
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden space-y-5 pb-4">
       {/* 1. Carrousel Campagne Mobile */}
-      <section className="px-3 pt-3">
+      <section className="w-full min-w-0 px-3 pt-3">
         <div className="rounded-2xl overflow-hidden border border-[#DBEAFE] bg-white shadow-xs relative">
           <div className="w-full aspect-[16/9] bg-[#ECEFF3] overflow-hidden relative">
             <img
@@ -154,7 +154,7 @@ export default function MobileHomePage() {
       </section>
 
       {/* 2. Rail horizontal des 12 catégories phares */}
-      <section>
+      <section className="w-full min-w-0">
         <div className="px-3 flex items-center justify-between mb-2.5">
           <h2 className="font-display font-extrabold text-sm text-[#0F172A]">
             {t('Parcourir par catégorie', 'تصفح حسب الصنف')}
@@ -165,31 +165,35 @@ export default function MobileHomePage() {
         </div>
 
         <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-3 pb-1">
-          {topCategories.map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/categorie/${cat.slug}`}
-              className="w-[74px] shrink-0 flex flex-col items-center gap-1.5"
-            >
-              <div className="w-[68px] h-[68px] rounded-2xl border border-[#EAECEF] bg-white shadow-2xs overflow-hidden">
-                <img
-                  src={cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
-                  alt={getCatLabel(cat, cat.libelle, lang)}
-                  className="w-full h-full object-cover object-center block"
-                  loading="lazy"
-                />
-              </div>
-              <span className="text-[10.5px] font-bold text-[#0F172A] text-center leading-tight line-clamp-2">
-                {getCatLabel(cat, cat.libelle, lang)}
-              </span>
-            </Link>
-          ))}
+          {topCategories.map((cat) => {
+            const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
+            const isWhiteV2 = imgSrc.includes('images-articles-v2');
+            return (
+              <Link
+                key={cat.id}
+                to={`/categorie/${cat.slug}`}
+                className="w-[74px] shrink-0 flex flex-col items-center gap-1.5"
+              >
+                <div className={`w-[68px] h-[68px] rounded-2xl border border-[#EAECEF] shadow-2xs overflow-hidden ${isWhiteV2 ? 'bg-white' : 'bg-[#ECEFF3]'}`}>
+                  <img
+                    src={imgSrc}
+                    alt={getCatLabel(cat, cat.libelle, lang)}
+                    className={`w-full h-full object-center block ${isWhiteV2 ? 'object-contain p-1' : 'object-cover'}`}
+                    loading="lazy"
+                  />
+                </div>
+                <span className="text-[10.5px] font-bold text-[#0F172A] text-center leading-tight line-clamp-2">
+                  {getCatLabel(cat, cat.libelle, lang)}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
       {/* 3. Section WoodMart "Les Meilleures Offres" */}
       {homeData?.packs?.length > 0 && (
-        <section className="px-3">
+        <section className="w-full min-w-0 px-3">
           <div className="flex items-end justify-between border-b border-[#EAECEF] pb-2 mb-3">
             <h2 className="font-display font-extrabold text-base text-[#0F172A] border-b-2 border-[#1D4ED8] pb-2 -mb-[9px]">
               {t('Les Meilleures Offres', 'أفضل العروض')}
@@ -208,7 +212,7 @@ export default function MobileHomePage() {
       )}
 
       {/* 4. Bannière Promo + Grille 2x2 Engagements */}
-      <section className="px-3 space-y-2.5">
+      <section className="w-full min-w-0 px-3 space-y-2.5">
         <Link
           to="/categorie/cables-usb-c-ios-v8-fast-58"
           className="rounded-2xl bp-gradient-tech p-4 text-white flex items-center justify-between gap-3 shadow-xs"
@@ -247,7 +251,7 @@ export default function MobileHomePage() {
       </section>
 
       {/* 5. Section "Les Derniers Produits" avec puces filtres */}
-      <section className="px-3">
+      <section className="w-full min-w-0 px-3">
         <div className="flex items-end justify-between border-b border-[#EAECEF] pb-2 mb-3">
           <h2 className="font-display font-extrabold text-base text-[#0F172A] border-b-2 border-[#1D4ED8] pb-2 -mb-[9px]">
             {t('Les Derniers Produits', 'أحدث المنتجات')}
@@ -312,7 +316,7 @@ export default function MobileHomePage() {
 
       {/* 6. Marques & Guides du Blog */}
       {marques.length > 0 && (
-        <section>
+        <section className="w-full min-w-0">
           <div className="px-3 flex items-center justify-between mb-2">
             <h2 className="font-display font-extrabold text-sm text-[#0F172A]">
               {t('Nos Marques', 'الماركات ديالنا')}
@@ -337,7 +341,7 @@ export default function MobileHomePage() {
       )}
 
       {homeData?.blogs?.length > 0 && (
-        <section className="px-3">
+        <section className="w-full min-w-0 px-3">
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-display font-extrabold text-sm text-[#0F172A]">
               {t('Guides & Conseils', 'نصائح الشراء')}

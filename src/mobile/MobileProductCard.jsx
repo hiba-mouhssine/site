@@ -12,7 +12,7 @@ export default function MobileProductCard({ article }) {
   const catLabel = getCatLabel(article.famille_id, article.famille_libelle, lang);
 
   return (
-    <div className="group bg-white rounded-xl border border-[#EAECEF] shadow-2xs overflow-hidden flex flex-col relative">
+    <div className="group bg-white rounded-xl border border-[#EAECEF] shadow-2xs overflow-hidden flex flex-col relative min-w-0">
       {/* Zone image carrée 1:1 façon WoodMart Mobile */}
       <div className="relative w-full aspect-square bg-[#ECEFF3] overflow-hidden">
         {article.discount_percent > 0 && (

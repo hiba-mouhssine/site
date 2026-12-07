@@ -266,30 +266,36 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
-          {topCategories.map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/categorie/${cat.slug}`}
-              className="bg-white rounded-xl border border-[#EAECEF] hover:border-[#1D4ED8]/40 hover:shadow-md overflow-hidden transition-all group flex flex-col"
-            >
-              <div className="w-full aspect-[4/3] bg-[#ECEFF3] overflow-hidden">
-                <img
-                  src={cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
-                  alt={getCatLabel(cat, cat.libelle, lang)}
-                  className="w-full h-full object-cover object-center scale-[1.04] group-hover:scale-110 transition-transform duration-500 block"
-                  loading="lazy"
-                />
-              </div>
-              <div className="p-3 text-center flex-1 flex flex-col justify-center">
-                <div className="font-display font-bold text-xs text-[#0F172A] group-hover:text-[#1D4ED8] line-clamp-2">
-                  {getCatLabel(cat, cat.libelle, lang)}
+          {topCategories.map((cat) => {
+            const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
+            const isWhiteV2 = imgSrc.includes('images-articles-v2');
+            return (
+              <Link
+                key={cat.id}
+                to={`/categorie/${cat.slug}`}
+                className="bg-white rounded-xl border border-[#EAECEF] hover:border-[#1D4ED8]/40 hover:shadow-md overflow-hidden transition-all group flex flex-col"
+              >
+                <div className={`w-full aspect-[4/3] overflow-hidden ${isWhiteV2 ? 'bg-white' : 'bg-[#ECEFF3]'}`}>
+                  <img
+                    src={imgSrc}
+                    alt={getCatLabel(cat, cat.libelle, lang)}
+                    className={`w-full h-full object-center group-hover:scale-110 transition-transform duration-500 block ${
+                      isWhiteV2 ? 'object-contain p-1' : 'object-cover scale-[1.04]'
+                    }`}
+                    loading="lazy"
+                  />
                 </div>
-                <div className="text-[11px] text-[#64748B] mt-1">
-                  {cat.nb_articles} {t('produits', 'منتوج')}
+                <div className="p-3 text-center flex-1 flex flex-col justify-center">
+                  <div className="font-display font-bold text-xs text-[#0F172A] group-hover:text-[#1D4ED8] line-clamp-2">
+                    {getCatLabel(cat, cat.libelle, lang)}
+                  </div>
+                  <div className="text-[11px] text-[#64748B] mt-1">
+                    {cat.nb_articles} {t('produits', 'منتوج')}
+                  </div>
                 </div>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       </section>
 
