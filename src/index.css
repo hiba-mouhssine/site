@@ -15,8 +15,21 @@
 
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: var(--bp-bg);
-  color: #0f172a;
+  background-color: #f7f8fa;
+  color: #1e293b;
+}
+
+[dir='rtl'] body,
+[dir='rtl'] h1,
+[dir='rtl'] h2,
+[dir='rtl'] h3,
+[dir='rtl'] h4,
+[dir='rtl'] .font-display {
+  font-family: 'Cairo', 'Inter', sans-serif;
+}
+
+.rtl-flip {
+  transform: scaleX(-1);
 }
 
 h1, h2, h3, h4, .font-display {
@@ -24,11 +37,32 @@ h1, h2, h3, h4, .font-display {
 }
 
 .bp-gradient-tech {
-  background: linear-gradient(135deg, #0b132b 0%, #1d4ed8 55%, #0891b2 100%);
+  background: linear-gradient(135deg, #0b132b 0%, #1d4ed8 60%, #0284c7 100%);
 }
 
 .bp-gradient-accent {
   background: linear-gradient(135deg, #1d4ed8 0%, #06b6d4 100%);
+}
+
+.bp-container {
+  width: 100%;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+@media (min-width: 640px) {
+  .bp-container {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  .bp-container {
+    padding-left: 1.75rem;
+    padding-right: 1.75rem;
+  }
 }
 
 /* Scrollbar discrète pour méga-menus et tiroirs */
@@ -46,4 +80,25 @@ h1, h2, h3, h4, .font-display {
 .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
 
+/* ===== PAGES SECONDAIRES SUR L'ÉDITION MOBILE (<= 430px) ===== */
+.mobile-secondary .bp-container {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+.mobile-secondary [class*='md:grid-cols-3'],
+.mobile-secondary [class*='md:grid-cols-4'],
+.mobile-secondary [class*='lg:grid-cols-5'],
+.mobile-secondary [class*='sm:grid-cols-3'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mobile-secondary [class*='lg:grid-cols-12'],
+.mobile-secondary [class*='md:grid-cols-2'],
+.mobile-secondary [class*='xl:grid-cols-4'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mobile-secondary [class*='lg:col-span-'] {
+  grid-column: auto;
+}

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { matchProductImage } from './image-matcher.mjs';
 
 /**
  * Corrige les chaînes doublement encodées Latin-1 -> UTF-8 présentes dans backup.sql
@@ -280,8 +281,8 @@ export function extractSpecs(libelle, familleLabel) {
   return specs;
 }
 
-function buildDescription(libelle, familleLabel, brand, specs) {
-  const parts = [`${libelle.trim()} (${brand}) — catégorie ${familleLabel}.`];
+function buildDescription(libelle, catLabel, brand, specs) {
+  const parts = [`${libelle.trim()} (${brand}) — catégorie ${catLabel}.`];
   const details = [];
   if (specs.puissance) details.push(`puissance ${specs.puissance}`);
   if (specs.capacite) details.push(`capacité ${specs.capacite}`);
@@ -296,10 +297,26 @@ function buildDescription(libelle, familleLabel, brand, specs) {
   return parts.join(' ');
 }
 
+const UPPER_TOKENS = new Set([
+  'USB', 'IOS', 'IPH', 'HDMI', 'VGA', 'RCA', 'RGB', 'TWS', 'AMOLED', 'LED', 'TV', 'HD', '4K', '4G',
+  'JBL', 'MI', 'PRO', 'MAX', 'MINI', 'ULTRA', 'PLUS', 'AUX', 'SD', 'PD', 'GAN', 'DX', 'DI', 'DC', 'JB',
+  'WM', 'GD', 'PB', 'FD', 'OKA', 'SAM', 'V8', 'CC', 'ORI',
+]);
+
 function formatCleanTitle(libelle) {
   return libelle
     .trim()
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .map((word) => {
+      const up = word.toUpperCase();
+      if (UPPER_TOKENS.has(up) || /^\d+(W|MAH|G|GO|GB|M|V|A)$/i.test(word) || /^[A-Z]+\d+$/i.test(word)) {
+        return up.replace('IPH', 'iPhone').replace('IOS', 'iOS');
+      }
+      if (word.length <= 2 && /^[A-Za-z]+$/.test(word)) return up;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(' ');
 }
 
 export function parseBackupSql(backupPath = path.resolve(process.cwd(), 'backup.sql')) {
@@ -435,7 +452,7 @@ export function parseBackupSql(backupPath = path.resolve(process.cwd(), 'backup.
       famille_id: familleId,
       marque_id: brandIdMap.get(brand),
       marque_nom: brand,
-      image_url: null,
+      image_url: matchProductImage(id, a[8], libelle, familleId),
       is_featured: isFeatured,
       is_new: isNew,
       is_bestseller: isBestseller,

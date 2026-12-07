@@ -27,6 +27,15 @@ import {
   AccountPage,
 } from './pages/SecondaryPages';
 import AdminPage from './pages/AdminPage';
+import MobileShell from './mobile/MobileShell';
+import MobileHomePage from './mobile/MobileHomePage';
+import {
+  MobileCategoriesPage,
+  MobileShopPage,
+  MobileProductPage,
+  MobileCartPage,
+  MobileCheckoutPage,
+} from './mobile/MobilePages';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -36,47 +45,73 @@ function ScrollToTop() {
   return null;
 }
 
+function getEditionMode() {
+  if (typeof window === 'undefined') return 'desktop';
+  const params = new URLSearchParams(window.location.search);
+  const qEd = params.get('edition');
+  if (qEd === 'mobile' || qEd === 'desktop') return qEd;
+  if (window.__BP_EDITION__ === 'mobile') return 'mobile';
+  return 'desktop';
+}
+
+function AppRoutes({ isMobile }) {
+  const sec = (el) => (isMobile ? <div className="mobile-secondary">{el}</div> : el);
+  return (
+    <Routes>
+      <Route path="/" element={isMobile ? <MobileHomePage /> : <HomePage />} />
+      <Route path="/boutique" element={isMobile ? <MobileShopPage mode="shop" /> : <ShopPage mode="shop" />} />
+      <Route path="/categories" element={isMobile ? <MobileCategoriesPage /> : <FamiliesPage />} />
+      <Route path="/categorie/:slug" element={isMobile ? <MobileShopPage mode="shop" /> : <ShopPage mode="shop" />} />
+      <Route path="/produit/:slug" element={isMobile ? <MobileProductPage /> : <ProductDetailPage />} />
+      <Route path="/packs-offres" element={isMobile ? <MobileShopPage mode="packs" /> : <ShopPage mode="packs" />} />
+      <Route path="/familles" element={isMobile ? <MobileCategoriesPage /> : <FamiliesPage />} />
+      <Route path="/famille/:slug" element={isMobile ? <MobileShopPage mode="shop" /> : <ShopPage mode="shop" />} />
+      <Route path="/article/:slug" element={isMobile ? <MobileProductPage /> : <ProductDetailPage />} />
+      <Route path="/panier" element={isMobile ? <MobileCartPage /> : <CartPage />} />
+      <Route path="/commander" element={isMobile ? <MobileCheckoutPage /> : <CheckoutPage />} />
+      <Route path="/suivi-commande" element={sec(<OrderTrackingPage />)} />
+      <Route path="/nos-marques" element={sec(<BrandsPage />)} />
+      <Route path="/services" element={sec(<ServicesPage />)} />
+      <Route path="/livraison-retours" element={sec(<ShippingReturnsPage />)} />
+      <Route path="/conditions-generales" element={sec(<TermsPage />)} />
+      <Route path="/blog" element={sec(<BlogPage />)} />
+      <Route path="/blog/:slug" element={sec(<BlogPostPage />)} />
+      <Route path="/b2b" element={sec(<B2BPage />)} />
+      <Route path="/contact" element={sec(<ContactPage />)} />
+      <Route path="/favoris" element={sec(<WishlistPage />)} />
+      <Route path="/comparer" element={sec(<ComparePage />)} />
+      <Route path="/mon-compte" element={sec(<AccountPage />)} />
+      <Route path="/admin" element={sec(<AdminPage />)} />
+      <Route path="*" element={isMobile ? <MobileHomePage /> : <HomePage />} />
+    </Routes>
+  );
+}
+
 export default function App() {
+  const isMobile = getEditionMode() === 'mobile';
+
   return (
     <BrowserRouter>
       <StoreProvider>
         <ScrollToTop />
-        <div className="min-h-screen flex flex-col bg-[#F4F7FB]">
-          <Header />
-          <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/boutique" element={<ShopPage mode="shop" />} />
-              <Route path="/familles" element={<FamiliesPage />} />
-              <Route path="/famille/:slug" element={<ShopPage mode="shop" />} />
-              <Route path="/packs-offres" element={<ShopPage mode="packs" />} />
-              <Route path="/article/:slug" element={<ProductDetailPage />} />
-              <Route path="/panier" element={<CartPage />} />
-              <Route path="/commander" element={<CheckoutPage />} />
-              <Route path="/suivi-commande" element={<OrderTrackingPage />} />
-              <Route path="/nos-marques" element={<BrandsPage />} />
-              <Route path="/services" element={<ServicesPage />} />
-              <Route path="/livraison-retours" element={<ShippingReturnsPage />} />
-              <Route path="/conditions-generales" element={<TermsPage />} />
-              <Route path="/blog" element={<BlogPage />} />
-              <Route path="/blog/:slug" element={<BlogPostPage />} />
-              <Route path="/b2b" element={<B2BPage />} />
-              <Route path="/contact" element={<ContactPage />} />
-              <Route path="/favoris" element={<WishlistPage />} />
-              <Route path="/comparer" element={<ComparePage />} />
-              <Route path="/mon-compte" element={<AccountPage />} />
-              <Route path="/admin" element={<AdminPage />} />
-              <Route path="*" element={<HomePage />} />
-            </Routes>
-          </main>
-          <Footer />
-          <MiniCartDrawer />
-          <QuickViewModal />
-          <FloatingWhatsApp />
-          <MobileBottomNav />
-        </div>
+        {isMobile ? (
+          <MobileShell>
+            <AppRoutes isMobile />
+          </MobileShell>
+        ) : (
+          <div className="min-h-screen flex flex-col bg-[#F7F8FA]">
+            <Header />
+            <main className="flex-1">
+              <AppRoutes isMobile={false} />
+            </main>
+            <Footer />
+            <FloatingWhatsApp />
+            <MobileBottomNav />
+          </div>
+        )}
+        <MiniCartDrawer />
+        <QuickViewModal />
       </StoreProvider>
     </BrowserRouter>
   );
 }
-

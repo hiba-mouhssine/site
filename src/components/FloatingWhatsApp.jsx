@@ -3,27 +3,31 @@ import { Link, useLocation } from 'react-router-dom';
 import { MessageCircle, Home, LayoutGrid, ShoppingBag, Store, User } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
-export function FloatingWhatsApp() {
-  const { parametres } = useStore();
+export function FloatingWhatsApp({ mobileMode = false }) {
+  const { parametres, t, isDarija } = useStore();
   const wa = (parametres.whatsapp || '212600112233').replace(/\D/g, '');
-  const href = `https://wa.me/${wa}?text=${encodeURIComponent('Bonjour BADRPHONE, je souhaite un renseignement sur un produit.')}`;
+  const text = isDarija
+    ? 'السلام عليكم BADRPHONE، بغيت نسول على واحد المنتوج.'
+    : 'Bonjour BADRPHONE, je souhaite un renseignement sur un produit.';
+  const href = `https://wa.me/${wa}?text=${encodeURIComponent(text)}`;
 
   return (
     <a
       href={href}
       target="_blank"
       rel="noreferrer"
-      aria-label="Contacter sur WhatsApp"
-      className="fixed bottom-20 lg:bottom-6 right-5 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-xl shadow-emerald-950/25 transition-transform hover:scale-105"
+      aria-label="WhatsApp"
+      title={t('Commander sur WhatsApp', 'طلب فالواتساب')}
+      className={`group fixed ${mobileMode ? 'bottom-20 end-4' : 'bottom-20 lg:bottom-5 end-4'} z-40 flex items-center justify-center gap-2 w-12 h-12 hover:w-auto hover:px-4 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-lg shadow-emerald-950/25 transition-all`}
     >
-      <MessageCircle className="w-5 h-5" />
-      <span className="hidden sm:inline text-sm font-bold">Commander sur WhatsApp</span>
+      <MessageCircle className="w-5 h-5 shrink-0" />
+      <span className="hidden group-hover:inline text-xs font-bold whitespace-nowrap">{t('WhatsApp', 'واتساب')}</span>
     </a>
   );
 }
 
 export function MobileBottomNav() {
-  const { cartSummary, setIsCartOpen } = useStore();
+  const { cartSummary, setIsCartOpen, t } = useStore();
   const { pathname } = useLocation();
 
   const itemCls = (active) =>
@@ -35,32 +39,31 @@ export function MobileBottomNav() {
     <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#E2E8F0] h-15 grid grid-cols-5 px-2">
       <Link to="/" className={itemCls(pathname === '/')}>
         <Home className="w-5 h-5" />
-        <span>Accueil</span>
+        <span>{t('Accueil', 'الرئيسية')}</span>
       </Link>
       <Link to="/boutique" className={itemCls(pathname.startsWith('/boutique'))}>
         <Store className="w-5 h-5" />
-        <span>Boutique</span>
+        <span>{t('Boutique', 'المتجر')}</span>
       </Link>
-      <Link to="/familles" className={itemCls(pathname.startsWith('/famille'))}>
+      <Link to="/categories" className={itemCls(pathname.startsWith('/categor'))}>
         <LayoutGrid className="w-5 h-5" />
-        <span>Familles</span>
+        <span>{t('Catégories', 'الأصناف')}</span>
       </Link>
       <button onClick={() => setIsCartOpen(true)} className={`${itemCls(false)} relative cursor-pointer`}>
         <div className="relative">
           <ShoppingBag className="w-5 h-5" />
           {cartSummary.count > 0 && (
-            <span className="absolute -top-1.5 -right-2 w-4 h-4 rounded-full bg-[#1D4ED8] text-white text-[9px] font-bold flex items-center justify-center">
+            <span className="absolute -top-1.5 -end-2 w-4 h-4 rounded-full bg-[#1D4ED8] text-white text-[9px] font-bold flex items-center justify-center">
               {cartSummary.count}
             </span>
           )}
         </div>
-        <span>Panier</span>
+        <span>{t('Panier', 'السلة')}</span>
       </button>
       <Link to="/mon-compte" className={itemCls(pathname === '/mon-compte')}>
         <User className="w-5 h-5" />
-        <span>Compte</span>
+        <span>{t('Compte', 'حسابي')}</span>
       </Link>
     </div>
   );
 }
-

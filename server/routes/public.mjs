@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { executeSql, queryAll, queryOne } from '../db.mjs';
 import { UNIVERS_CONFIG } from '../sql-parser.mjs';
+import { getCategoryImage, matchProductImage } from '../image-matcher.mjs';
 
 const router = Router();
 
@@ -24,6 +25,9 @@ function formatArticle(row) {
   const prixAncien = row.prix_ancien ? Number(row.prix_ancien) : null;
   const discountPercent =
     prixAncien && prixAncien > prixVente ? Math.round(((prixAncien - prixVente) / prixAncien) * 100) : 0;
+  const rawImg = row.image_url ? String(row.image_url) : '';
+  const hasCustomUrl = rawImg && !rawImg.startsWith('/images-articles/') && !rawImg.startsWith('/img/cat/');
+  const imageUrl = hasCustomUrl ? rawImg : matchProductImage(row.id, row.code, row.libelle, row.famille_id);
 
   return {
     id: Number(row.id),
@@ -43,7 +47,7 @@ function formatArticle(row) {
     famille_univers: row.famille_univers,
     marque_id: row.marque_id ? Number(row.marque_id) : null,
     marque_nom: row.marque_nom,
-    image_url: row.image_url,
+    image_url: imageUrl,
     is_featured: Boolean(Number(row.is_featured)),
     is_new: Boolean(Number(row.is_new)),
     is_bestseller: Boolean(Number(row.is_bestseller)),
@@ -88,6 +92,7 @@ router.get('/bootstrap', async (req, res) => {
       id: Number(f.id),
       nb_articles: Number(f.nb_articles || 0),
       prix_min: f.prix_min ? Number(f.prix_min) : 0,
+      image_url: getCategoryImage(f.id),
     }));
 
     const marques = marquesRaw.map((m) => ({
@@ -110,27 +115,51 @@ router.get('/bootstrap', async (req, res) => {
   }
 });
 
+function diversifyByImage(items, limit = 10) {
+  const buckets = new Map();
+  for (const item of items) {
+    const key = item.image_url || 'default';
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item);
+  }
+  const result = [];
+  const queues = Array.from(buckets.values());
+  while (result.length < limit) {
+    let added = false;
+    for (const q of queues) {
+      if (q.length > 0 && result.length < limit) {
+        result.push(q.shift());
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return result;
+}
+
 router.get('/home', async (req, res) => {
   try {
     const baseSelect = `SELECT ${PUBLIC_ARTICLE_COLS} FROM articles a JOIN familles f ON f.id = a.famille_id WHERE a.is_active = 1`;
 
-    const [packs, nouveautes, bestsellers, telephones, chargeurs, audioSmartwatch, gaming, blogs] = await Promise.all([
-      queryAll(`${baseSelect} AND (a.is_pack = 1 OR a.prix_ancien IS NOT NULL) AND a.stock_reel > 0 ORDER BY a.is_pack DESC, a.id DESC LIMIT 10`),
-      queryAll(`${baseSelect} AND a.is_new = 1 ORDER BY a.id DESC LIMIT 10`),
-      queryAll(`${baseSelect} AND a.is_bestseller = 1 AND a.stock_reel > 0 ORDER BY a.stock_reel DESC, a.id ASC LIMIT 10`),
-      queryAll(`${baseSelect} AND a.famille_id IN (94, 104) ORDER BY a.famille_id ASC, a.prix_vente DESC LIMIT 8`),
-      queryAll(`${baseSelect} AND a.famille_id IN (63, 64, 65, 66, 67, 68, 69) AND a.stock_reel > 0 ORDER BY a.is_featured DESC, a.prix_vente DESC LIMIT 8`),
-      queryAll(`${baseSelect} AND a.famille_id IN (91, 62, 76, 81) AND a.stock_reel > 0 ORDER BY a.is_featured DESC, a.id DESC LIMIT 8`),
-      queryAll(`${baseSelect} AND a.famille_id IN (75, 77, 72, 74, 78, 83) AND a.stock_reel > 0 ORDER BY a.is_pack DESC, a.prix_vente DESC LIMIT 8`),
-      queryAll('SELECT id, titre, slug, categorie, resume, famille_liee_id, temps_lecture, date_publication FROM blog_articles ORDER BY id ASC LIMIT 3'),
+    const [packs, nouveautes, bestsellers, telephones, chargeurs, cables, audioSmartwatch, gaming, blogs] = await Promise.all([
+      queryAll(`${baseSelect} AND (a.is_pack = 1 OR a.prix_ancien IS NOT NULL) AND a.stock_reel > 0 ORDER BY a.is_pack DESC, a.id DESC LIMIT 40`),
+      queryAll(`${baseSelect} AND a.is_new = 1 AND a.stock_reel > 0 ORDER BY a.id DESC LIMIT 40`),
+      queryAll(`${baseSelect} AND a.is_bestseller = 1 AND a.stock_reel > 0 ORDER BY a.stock_reel DESC, a.id ASC LIMIT 40`),
+      queryAll(`${baseSelect} AND a.famille_id IN (94, 104) ORDER BY a.famille_id ASC, a.prix_vente DESC LIMIT 12`),
+      queryAll(`${baseSelect} AND a.famille_id IN (63, 64, 65, 66, 67, 68, 69) AND a.stock_reel > 0 ORDER BY a.is_featured DESC, a.prix_vente DESC LIMIT 12`),
+      queryAll(`${baseSelect} AND a.famille_id IN (58, 92, 95, 98, 99) AND a.stock_reel > 0 ORDER BY a.is_featured DESC, a.stock_reel DESC LIMIT 12`),
+      queryAll(`${baseSelect} AND a.famille_id IN (91, 62, 76, 81) AND a.stock_reel > 0 ORDER BY a.is_featured DESC, a.id DESC LIMIT 12`),
+      queryAll(`${baseSelect} AND a.famille_id IN (75, 77, 72, 74, 78, 83, 87, 89) AND a.stock_reel > 0 ORDER BY a.is_pack DESC, a.prix_vente DESC LIMIT 12`),
+      queryAll('SELECT id, titre, slug, categorie, resume, famille_liee_id, temps_lecture, date_publication FROM blog_articles ORDER BY id ASC LIMIT 4'),
     ]);
 
     res.json({
-      packs: packs.map(formatArticle),
-      nouveautes: nouveautes.map(formatArticle),
-      bestsellers: bestsellers.map(formatArticle),
+      packs: diversifyByImage(packs.map(formatArticle), 10),
+      nouveautes: diversifyByImage(nouveautes.map(formatArticle), 10),
+      bestsellers: diversifyByImage(bestsellers.map(formatArticle), 10),
       telephones: telephones.map(formatArticle),
       chargeurs: chargeurs.map(formatArticle),
+      cables: cables.map(formatArticle),
       audioSmartwatch: audioSmartwatch.map(formatArticle),
       gaming: gaming.map(formatArticle),
       blogs,

@@ -11,12 +11,27 @@ function readStorage(key, fallback) {
   }
 }
 
-export function formatDH(val) {
+function detectInitialLang() {
+  if (typeof window === 'undefined') return 'fr';
+  const params = new URLSearchParams(window.location.search);
+  const qLang = (params.get('lang') || '').toLowerCase();
+  if (['ary', 'darija', 'ar', 'ma'].includes(qLang)) return 'ary';
+  if (qLang === 'fr') return 'fr';
+  try {
+    const saved = localStorage.getItem('bp_lang_v1');
+    if (saved === 'ary' || saved === 'fr') return saved;
+  } catch {}
+  return 'fr';
+}
+
+export function formatDH(val, lang = 'fr') {
   const num = Number(val || 0);
-  return `${num.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DH`;
+  const formatted = num.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return lang === 'ary' ? `${formatted} درهم` : `${formatted} DH`;
 }
 
 export function StoreProvider({ children }) {
+  const [lang, setLangState] = useState(detectInitialLang);
   const [bootstrap, setBootstrap] = useState({
     parametres: {
       boutique_nom: 'BADRPHONE',
@@ -41,6 +56,23 @@ export function StoreProvider({ children }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [quickViewArticle, setQuickViewArticle] = useState(null);
   const [toasts, setToasts] = useState([]);
+
+  const setLang = (nextLang) => {
+    const clean = nextLang === 'ary' ? 'ary' : 'fr';
+    setLangState(clean);
+    try {
+      localStorage.setItem('bp_lang_v1', clean);
+    } catch {}
+  };
+
+  useEffect(() => {
+    document.documentElement.dir = lang === 'ary' ? 'rtl' : 'ltr';
+    document.documentElement.lang = lang === 'ary' ? 'ar-MA' : 'fr';
+  }, [lang]);
+
+  const isDarija = lang === 'ary';
+  const t = (frText, aryText) => (isDarija ? aryText : frText);
+  const formatPrice = (val) => formatDH(val, lang);
 
   const refreshBootstrap = async () => {
     try {
@@ -80,7 +112,7 @@ export function StoreProvider({ children }) {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
+      setToasts((prev) => prev.filter((toast) => toast.id !== id));
     }, 3200);
   };
 
@@ -108,7 +140,7 @@ export function StoreProvider({ children }) {
         },
       ];
     });
-    notify(`"${article.libelle}" ajouté au panier`);
+    notify(isDarija ? `تزاد "${article.libelle}" للسلة` : `"${article.libelle}" ajouté au panier`);
     if (openDrawer) setIsCartOpen(true);
   };
 
@@ -127,10 +159,10 @@ export function StoreProvider({ children }) {
     setWishlist((prev) => {
       const exists = prev.some((i) => i.id === article.id);
       if (exists) {
-        notify(`Retiré des favoris`, 'info');
+        notify(isDarija ? 'تحيد من المفضلة' : 'Retiré des favoris', 'info');
         return prev.filter((i) => i.id !== article.id);
       }
-      notify(`Ajouté à votre liste d'envies`);
+      notify(isDarija ? 'تزاد للمفضلة' : `Ajouté à votre liste d'envies`);
       return [...prev, article];
     });
   };
@@ -139,14 +171,14 @@ export function StoreProvider({ children }) {
     setCompareList((prev) => {
       const exists = prev.some((i) => i.id === article.id);
       if (exists) {
-        notify(`Retiré du comparateur`, 'info');
+        notify(isDarija ? 'تحيد من المقارنة' : 'Retiré du comparateur', 'info');
         return prev.filter((i) => i.id !== article.id);
       }
       if (prev.length >= 4) {
-        notify(`Maximum 4 articles dans le comparateur`, 'error');
+        notify(isDarija ? 'أقصى حد هو 4 منتوجات فالمقارنة' : 'Maximum 4 produits dans le comparateur', 'error');
         return prev;
       }
-      notify(`Ajouté au comparateur (${prev.length + 1}/4)`);
+      notify(isDarija ? `تزاد للمقارنة (${prev.length + 1}/4)` : `Ajouté au comparateur (${prev.length + 1}/4)`);
       return [...prev, article];
     });
   };
@@ -166,6 +198,11 @@ export function StoreProvider({ children }) {
 
   const value = {
     ...bootstrap,
+    lang,
+    setLang,
+    isDarija,
+    t,
+    formatPrice,
     refreshBootstrap,
     cart,
     cartSummary,
@@ -189,19 +226,19 @@ export function StoreProvider({ children }) {
     <StoreContext.Provider value={value}>
       {children}
       {/* Toasts */}
-      <div className="fixed top-20 right-4 z-[90] flex flex-col gap-2 pointer-events-none">
-        {toasts.map((t) => (
+      <div className="fixed top-20 end-4 z-[90] flex flex-col gap-2 pointer-events-none">
+        {toasts.map((toast) => (
           <div
-            key={t.id}
+            key={toast.id}
             className={`pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white flex items-center gap-2 transition-all ${
-              t.type === 'error'
+              toast.type === 'error'
                 ? 'bg-[#E11D48]'
-                : t.type === 'info'
+                : toast.type === 'info'
                 ? 'bg-[#0B132B]'
                 : 'bg-[#10B981]'
             }`}
           >
-            <span>{t.message}</span>
+            <span>{toast.message}</span>
           </div>
         ))}
       </div>
@@ -212,4 +249,3 @@ export function StoreProvider({ children }) {
 export function useStore() {
   return useContext(StoreContext);
 }
-

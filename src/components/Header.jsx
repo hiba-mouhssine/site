@@ -13,16 +13,31 @@ import {
   ChevronRight,
   Truck,
   ShieldCheck,
-  Smartphone,
   LayoutGrid,
+  Globe,
 } from 'lucide-react';
-import { formatDH, useStore } from '../context/StoreContext';
+import { useStore } from '../context/StoreContext';
+import { getCatLabel, getUnivTitle } from '../i18n/darija';
 import ProductVisual from './ProductVisual';
+import BrandLogo from './BrandLogo';
 
 export default function Header() {
-  const { parametres, familles, univers, cartSummary, wishlist, compareList, setIsCartOpen } = useStore();
+  const {
+    parametres,
+    familles,
+    univers,
+    cartSummary,
+    wishlist,
+    compareList,
+    setIsCartOpen,
+    lang,
+    setLang,
+    t,
+    formatPrice,
+  } = useStore();
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFamille, setSelectedFamille] = useState('all');
+  const [selectedCategorie, setSelectedCategorie] = useState('all');
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
@@ -46,7 +61,7 @@ export default function Header() {
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/articles/autocomplete?q=${encodeURIComponent(q)}&famille=${encodeURIComponent(selectedFamille)}`
+          `/api/articles/autocomplete?q=${encodeURIComponent(q)}&famille=${encodeURIComponent(selectedCategorie)}`
         );
         if (res.ok) {
           const data = await res.json();
@@ -55,97 +70,97 @@ export default function Header() {
       } catch {}
     }, 220);
     return () => clearTimeout(timer);
-  }, [searchQuery, selectedFamille]);
+  }, [searchQuery, selectedCategorie]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
-    if (selectedFamille !== 'all') params.set('famille', selectedFamille);
+    if (selectedCategorie !== 'all') params.set('categorie', selectedCategorie);
     setShowSuggestions(false);
     navigate(`/boutique?${params.toString()}`);
   };
 
   const universKeys = Object.keys(univers || {});
-  const famillesByUnivers = (uKey) => familles.filter((f) => f.groupe_univers === uKey);
+  const categoriesByUnivers = (uKey) => familles.filter((f) => f.groupe_univers === uKey);
+
+  const LangSwitcher = ({ compact = false }) => (
+    <div className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F7F8FA] p-0.5 text-[11px] font-bold">
+      <button
+        type="button"
+        onClick={() => setLang('fr')}
+        className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+          lang === 'fr' ? 'bg-[#1D4ED8] text-white' : 'text-[#475569] hover:text-[#0F172A]'
+        }`}
+      >
+        FR
+      </button>
+      <button
+        type="button"
+        onClick={() => setLang('ary')}
+        className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+          lang === 'ary' ? 'bg-[#1D4ED8] text-white' : 'text-[#475569] hover:text-[#0F172A]'
+        }`}
+      >
+        {compact ? 'الدارجة' : '🇲🇦 الدارجة'}
+      </button>
+    </div>
+  );
 
   return (
-    <header className="sticky top-0 z-50 bg-white shadow-sm">
-      {/* 1. Topbar sombre (identique à iboga.ma, palette Midnight Navy) */}
-      <div className="bg-[#0B132B] text-slate-300 text-xs border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 h-9 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-50 bg-white shadow-xs">
+      {/* 1. Topbar fine */}
+      <div className="bg-[#0F172A] text-slate-300 text-xs">
+        <div className="bp-container h-9 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 truncate">
-            <span className="inline-flex items-center gap-1.5 text-[#22D3EE] font-medium">
+            <span className="inline-flex items-center gap-1.5 text-[#38BDF8] font-medium">
               <Truck className="w-3.5 h-3.5 shrink-0" />
-              Livraison Rapide Partout au Maroc (24h–72h)
+              {t('Livraison rapide 24h–72h partout au Maroc', 'توصيل سريع فـ 24 تا 72 ساعة لجميع مدن المغرب')}
             </span>
             <span className="hidden md:inline-flex items-center gap-1.5 text-slate-300">
               <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
-              Paiement à la livraison &amp; Garantie BADRPHONE
+              {t('Paiement à la livraison', 'الخلاص عند الاستلام')}
             </span>
           </div>
           <div className="hidden sm:flex items-center gap-4 shrink-0">
             <Link to="/suivi-commande" className="hover:text-white transition-colors">
-              Suivi de commande
+              {t('Suivi de commande', 'تبع الطلبية')}
             </Link>
             <Link to="/livraison-retours" className="hover:text-white transition-colors">
-              Livraison &amp; Retours
+              {t('Livraison & Retours', 'التوصيل والاسترجاع')}
             </Link>
-            <Link to="/b2b" className="hover:text-white transition-colors">
-              Espace B2B
+            <Link to="/contact" className="hover:text-white transition-colors">
+              {t('Nous contacter', 'تواصل معانا')}
             </Link>
-            <Link to="/admin" className="text-[#22D3EE] hover:underline font-medium">
-              Admin
+            <Link to="/admin" className="text-[#38BDF8] hover:underline font-medium">
+              {t('Admin', 'الإدارة')}
             </Link>
           </div>
         </div>
       </div>
 
-      {/* 2. Barre principale : Logo + Recherche par Famille + Support + Panier */}
-      <div className="bg-white border-b border-[#E2E8F0]">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 lg:gap-6">
-          {/* Bouton Menu Mobile + Logo */}
-          <div className="flex items-center gap-2.5 shrink-0">
+      {/* 2. Header principal blanc épuré */}
+      <div className="bg-white border-b border-[#EAECEF]">
+        <div className="bp-container py-3.5 flex items-center justify-between gap-4 lg:gap-6">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-[#E2E8F0] text-[#0B132B] hover:bg-slate-50 cursor-pointer"
-              aria-label="Ouvrir le menu"
+              className="lg:hidden p-2 rounded-lg border border-[#EAECEF] text-[#0F172A] hover:bg-slate-50 cursor-pointer"
+              aria-label="Menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <Link to="/" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bp-gradient-accent flex items-center justify-center text-white shadow-md shadow-blue-600/20">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-display font-extrabold text-xl tracking-tight text-[#0B132B] leading-none">
-                  {parametres.boutique_nom || 'BADRPHONE'}
-                </div>
-                <div className="text-[10px] font-semibold uppercase tracking-widest text-[#0284C7] mt-0.5">
-                  Téléphonie &amp; Accessoires
-                </div>
-              </div>
+            <Link to="/">
+              <BrandLogo />
             </Link>
           </div>
 
-          {/* Barre de recherche avec sélecteur de Famille + Autocomplete */}
-          <div className="hidden md:block flex-1 max-w-2xl relative">
+          {/* Barre de recherche */}
+          <div className="hidden md:block flex-1 relative">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex items-center bg-[#F4F7FB] border border-[#CBD5E1] focus-within:border-[#1D4ED8] focus-within:bg-white rounded-xl overflow-hidden transition-all"
+              className="flex items-center bg-[#F7F8FA] border border-[#E2E8F0] focus-within:border-[#1D4ED8] focus-within:bg-white rounded-full overflow-hidden transition-all"
             >
-              <select
-                value={selectedFamille}
-                onChange={(e) => setSelectedFamille(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-[#334155] pl-3 pr-2 py-3 border-r border-[#CBD5E1] max-w-[175px] focus:outline-none cursor-pointer"
-              >
-                <option value="all">Toutes les familles ({familles.length})</option>
-                {familles.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.libelle} ({f.nb_articles})
-                  </option>
-                ))}
-              </select>
               <input
                 type="text"
                 value={searchQuery}
@@ -154,44 +169,53 @@ export default function Header() {
                   setShowSuggestions(true);
                 }}
                 onFocus={() => setShowSuggestions(true)}
-                placeholder="Rechercher un téléphone, chargeur 45W, câble USB-C, référence..."
-                className="flex-1 bg-transparent px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                placeholder={t(
+                  'Rechercher des produits (téléphone, chargeur, câble, montre...)',
+                  'قلب على شي منتوج (تيليفون، شارجور، كابلي، مكانة...)'
+                )}
+                className="flex-1 bg-transparent ps-5 pe-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
               />
+              <select
+                value={selectedCategorie}
+                onChange={(e) => setSelectedCategorie(e.target.value)}
+                className="bg-transparent text-xs font-medium text-[#475569] px-3 py-2.5 border-s border-[#E2E8F0] max-w-[190px] focus:outline-none cursor-pointer"
+              >
+                <option value="all">{t('Choisir une catégorie', 'ختار الصنف')}</option>
+                {familles.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {getCatLabel(f, f.libelle, lang)}
+                  </option>
+                ))}
+              </select>
               <button
                 type="submit"
-                className="px-5 py-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-5 py-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Search className="w-4 h-4" />
-                <span className="hidden xl:inline">Rechercher</span>
               </button>
             </form>
 
-            {/* Dropdown Autocomplete */}
             {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl z-50 overflow-hidden">
-                <div className="px-4 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] flex justify-between">
-                  <span>Suggestions instantanées</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowSuggestions(false)}
-                    className="text-[#1D4ED8] hover:underline cursor-pointer"
-                  >
-                    Fermer
+              <div className="absolute start-0 end-0 top-full mt-1.5 bg-white rounded-2xl border border-[#EAECEF] shadow-xl z-50 overflow-hidden">
+                <div className="px-4 py-2 bg-[#F7F8FA] border-b border-[#EAECEF] text-xs font-medium text-[#64748B] flex justify-between">
+                  <span>{t('Produits correspondants', 'منتوجات لقيناهم')}</span>
+                  <button type="button" onClick={() => setShowSuggestions(false)} className="text-[#1D4ED8] cursor-pointer">
+                    {t('Fermer', 'سد')}
                   </button>
                 </div>
                 <div className="divide-y divide-[#F1F5F9] max-h-80 overflow-y-auto custom-scroll">
                   {suggestions.map((item) => (
                     <Link
                       key={item.id}
-                      to={`/article/${item.slug}`}
-                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#F4F7FB] transition-colors"
+                      to={`/produit/${item.slug}`}
+                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#F7F8FA] transition-colors"
                     >
-                      <ProductVisual article={item} showBadges={false} className="w-11 h-11 rounded-lg shrink-0" />
+                      <ProductVisual article={item} className="w-11 h-11 rounded-lg shrink-0" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-semibold text-[#0F172A] truncate">{item.libelle}</div>
-                        <div className="text-xs text-[#64748B]">{item.famille_libelle} • Réf: {item.code}</div>
+                        <div className="text-xs text-[#64748B]">{getCatLabel(item.famille_id, item.famille_libelle, lang)}</div>
                       </div>
-                      <div className="text-sm font-extrabold text-[#1D4ED8] shrink-0">{formatDH(item.prix_vente)}</div>
+                      <div className="text-sm font-bold text-[#1D4ED8] shrink-0">{formatPrice(item.prix_vente)}</div>
                     </Link>
                   ))}
                 </div>
@@ -199,37 +223,37 @@ export default function Header() {
             )}
           </div>
 
-          {/* Bloc Support + Icônes + Panier */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Langue + Support + Icônes + Panier */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <LangSwitcher />
+
             <a
               href={`tel:${(parametres.telephone || '+212600112233').replace(/\s+/g, '')}`}
-              className="hidden xl:flex items-center gap-2.5 pr-3 border-r border-[#E2E8F0]"
+              className="hidden xl:flex items-center gap-2.5 pe-3 border-e border-[#EAECEF]"
             >
-              <div className="w-9 h-9 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
-                <PhoneCall className="w-4 h-4" />
-              </div>
+              <PhoneCall className="w-5 h-5 text-[#1D4ED8]" />
               <div className="leading-tight">
-                <div className="text-[11px] text-[#64748B]">Support 24/7</div>
-                <div className="text-xs font-bold text-[#0F172A]">{parametres.telephone || '+212 6 00 11 22 33'}</div>
+                <div className="text-[11px] text-[#64748B]">{t('Service client 24/7', 'خدمة الكليان 24/7')}</div>
+                <div className="text-xs font-bold text-[#0F172A]" dir="ltr">{parametres.telephone || '+212 6 00 11 22 33'}</div>
               </div>
             </a>
 
             <Link
               to="/mon-compte"
-              title="Mon compte"
-              className="hidden sm:flex w-10 h-10 rounded-xl border border-[#E2E8F0] hover:border-[#1D4ED8] items-center justify-center text-[#334155] hover:text-[#1D4ED8] transition-colors"
+              title={t('Mon compte', 'حسابي')}
+              className="hidden sm:flex w-9 h-9 rounded-full hover:bg-[#F7F8FA] items-center justify-center text-[#334155] hover:text-[#1D4ED8] transition-colors"
             >
               <User className="w-5 h-5" />
             </Link>
 
             <Link
               to="/comparer"
-              title="Comparer"
-              className="hidden sm:flex relative w-10 h-10 rounded-xl border border-[#E2E8F0] hover:border-[#1D4ED8] items-center justify-center text-[#334155] hover:text-[#1D4ED8] transition-colors"
+              title={t('Comparer', 'قارن')}
+              className="hidden sm:flex relative w-9 h-9 rounded-full hover:bg-[#F7F8FA] items-center justify-center text-[#334155] hover:text-[#1D4ED8] transition-colors"
             >
               <GitCompareArrows className="w-5 h-5" />
               {compareList.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#06B6D4] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -end-0.5 w-4 h-4 rounded-full bg-[#06B6D4] text-white text-[10px] font-bold flex items-center justify-center">
                   {compareList.length}
                 </span>
               )}
@@ -237,12 +261,12 @@ export default function Header() {
 
             <Link
               to="/favoris"
-              title="Liste d'envies"
-              className="hidden sm:flex relative w-10 h-10 rounded-xl border border-[#E2E8F0] hover:border-[#1D4ED8] items-center justify-center text-[#334155] hover:text-[#E11D48] transition-colors"
+              title={t("Liste d'envies", 'المفضلة')}
+              className="hidden sm:flex relative w-9 h-9 rounded-full hover:bg-[#F7F8FA] items-center justify-center text-[#334155] hover:text-[#E11D48] transition-colors"
             >
               <Heart className="w-5 h-5" />
               {wishlist.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#E11D48] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -end-0.5 w-4 h-4 rounded-full bg-[#E11D48] text-white text-[10px] font-bold flex items-center justify-center">
                   {wishlist.length}
                 </span>
               )}
@@ -250,17 +274,17 @@ export default function Header() {
 
             <button
               onClick={() => setIsCartOpen(true)}
-              className="flex items-center gap-2.5 px-3 sm:px-4 py-2 rounded-xl bg-[#0B132B] hover:bg-[#131F42] text-white transition-colors cursor-pointer"
+              className="flex items-center gap-2.5 ps-2 pe-3 py-1.5 rounded-full hover:bg-[#F7F8FA] transition-colors cursor-pointer"
             >
-              <div className="relative">
-                <ShoppingBag className="w-5 h-5 text-[#22D3EE]" />
-                <span className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center justify-center">
+              <div className="relative w-9 h-9 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+                <ShoppingBag className="w-4 h-4" />
+                <span className="absolute -top-1 -end-1 w-4 h-4 rounded-full bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center justify-center">
                   {cartSummary.count}
                 </span>
               </div>
-              <div className="hidden sm:block text-left leading-tight">
-                <div className="text-[10px] text-slate-300">{cartSummary.count} article{cartSummary.count > 1 ? 's' : ''}</div>
-                <div className="text-xs font-extrabold">{formatDH(cartSummary.subtotal)}</div>
+              <div className="hidden sm:block text-start leading-tight">
+                <div className="text-[11px] text-[#64748B]">{t('Mon panier', 'السلة ديالي')}</div>
+                <div className="text-xs font-extrabold text-[#0F172A]">{formatPrice(cartSummary.subtotal)}</div>
               </div>
             </button>
           </div>
@@ -268,13 +292,13 @@ export default function Header() {
 
         {/* Recherche mobile */}
         <div className="md:hidden px-4 pb-3">
-          <form onSubmit={handleSearchSubmit} className="flex bg-[#F4F7FB] border border-[#CBD5E1] rounded-xl overflow-hidden">
+          <form onSubmit={handleSearchSubmit} className="flex bg-[#F7F8FA] border border-[#E2E8F0] rounded-full overflow-hidden">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher un article, une famille..."
-              className="flex-1 bg-transparent px-3.5 py-2 text-sm focus:outline-none"
+              placeholder={t('Rechercher un produit...', 'قلب على شي منتوج...')}
+              className="flex-1 bg-transparent px-4 py-2 text-sm focus:outline-none"
             />
             <button type="submit" className="px-4 bg-[#1D4ED8] text-white">
               <Search className="w-4 h-4" />
@@ -283,146 +307,134 @@ export default function Header() {
         </div>
       </div>
 
-      {/* 3. Barre de navigation horizontale + Bouton Méga-Menu "Parcourir les Familles" */}
-      <div className="hidden lg:block bg-[#131F42] text-white relative">
-        <div className="max-w-7xl mx-auto px-4 flex items-center gap-6">
-          {/* Bouton Méga-menu */}
-          <div className="relative" onMouseLeave={() => setMegaOpen(false)}>
-            <button
-              type="button"
-              onClick={() => setMegaOpen((o) => !o)}
-              onMouseEnter={() => setMegaOpen(true)}
-              className="h-12 px-5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-display font-bold text-xs uppercase tracking-wider flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <LayoutGrid className="w-4 h-4" />
-              <span>Parcourir les Familles</span>
-              <ChevronDown className="w-4 h-4" />
-            </button>
+      {/* 3. Barre de navigation blanche épurée */}
+      <div className="hidden lg:block bg-white border-b border-[#EAECEF] relative">
+        <div className="bp-container flex items-center justify-between gap-4">
+          <div className="flex items-center gap-7">
+            <div className="relative" onMouseLeave={() => setMegaOpen(false)}>
+              <button
+                type="button"
+                onClick={() => setMegaOpen((o) => !o)}
+                onMouseEnter={() => setMegaOpen(true)}
+                className="h-12 px-5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-display font-bold text-xs uppercase tracking-wider flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <LayoutGrid className="w-4 h-4" />
+                <span>{t('Parcourir les catégories', 'تصفح الأصناف')}</span>
+                <ChevronDown className="w-4 h-4" />
+              </button>
 
-            {megaOpen && (
-              <div className="absolute left-0 top-full w-[860px] bg-white text-[#0F172A] rounded-b-2xl shadow-2xl border border-[#E2E8F0] grid grid-cols-12 z-50 overflow-hidden">
-                {/* Colonne des 8 univers */}
-                <div className="col-span-4 bg-[#F8FAFC] border-r border-[#E2E8F0] py-2">
-                  {universKeys.map((uKey) => (
-                    <button
-                      key={uKey}
-                      type="button"
-                      onMouseEnter={() => setActiveUnivers(uKey)}
-                      onClick={() => navigate(`/boutique?univers=${uKey}`)}
-                      className={`w-full px-4 py-2.5 text-left text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                        activeUnivers === uKey
-                          ? 'bg-[#EFF6FF] text-[#1D4ED8] border-r-2 border-[#1D4ED8]'
-                          : 'text-[#334155] hover:bg-slate-100'
-                      }`}
-                    >
-                      <span>{univers[uKey]?.titre}</span>
-                      <ChevronRight className="w-3.5 h-3.5 opacity-60" />
-                    </button>
-                  ))}
-                  <div className="px-4 pt-3 pb-2 border-t border-[#E2E8F0] mt-2">
-                    <Link
-                      to="/familles"
-                      className="text-xs font-bold text-[#1D4ED8] hover:underline flex items-center gap-1"
-                    >
-                      Voir les {familles.length} familles →
-                    </Link>
-                  </div>
-                </div>
-
-                {/* Colonne des familles de l'univers survolé */}
-                <div className="col-span-8 p-5">
-                  <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#E2E8F0]">
-                    <div>
-                      <h4 className="font-display font-bold text-sm text-[#0B132B]">{univers[activeUnivers]?.titre}</h4>
-                      <p className="text-xs text-[#64748B]">{univers[activeUnivers]?.description}</p>
-                    </div>
-                    <Link
-                      to={`/boutique?univers=${activeUnivers}`}
-                      className="text-xs font-semibold text-[#1D4ED8] hover:underline"
-                    >
-                      Tout voir
-                    </Link>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5 max-h-72 overflow-y-auto custom-scroll pr-1">
-                    {famillesByUnivers(activeUnivers).map((fam) => (
-                      <Link
-                        key={fam.id}
-                        to={`/famille/${fam.slug}`}
-                        className="flex items-center justify-between p-2.5 rounded-xl border border-[#E2E8F0] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/60 transition-colors"
+              {megaOpen && (
+                <div className="absolute start-0 top-full w-[900px] bg-white text-[#0F172A] rounded-b-2xl shadow-xl border border-[#EAECEF] grid grid-cols-12 z-50 overflow-hidden">
+                  <div className="col-span-4 bg-[#F7F8FA] border-e border-[#EAECEF] py-2">
+                    {universKeys.map((uKey) => (
+                      <button
+                        key={uKey}
+                        type="button"
+                        onMouseEnter={() => setActiveUnivers(uKey)}
+                        onClick={() => navigate(`/boutique?univers=${uKey}`)}
+                        className={`w-full px-4 py-2.5 text-start text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                          activeUnivers === uKey
+                            ? 'bg-white text-[#1D4ED8] border-e-2 border-[#1D4ED8]'
+                            : 'text-[#334155] hover:bg-white/60'
+                        }`}
                       >
-                        <span className="text-xs font-semibold text-[#0F172A] truncate pr-2">{fam.libelle}</span>
-                        <span className="text-[11px] font-bold text-[#0284C7] bg-[#ECFEFF] px-2 py-0.5 rounded-full shrink-0">
-                          {fam.nb_articles}
-                        </span>
-                      </Link>
+                        <span>{getUnivTitle(uKey, univers, lang)}</span>
+                        <ChevronRight className="w-3.5 h-3.5 opacity-50 rtl-flip" />
+                      </button>
                     ))}
+                    <div className="px-4 pt-3 pb-2 border-t border-[#EAECEF] mt-2">
+                      <Link to="/categories" className="text-xs font-bold text-[#1D4ED8] hover:underline">
+                        {t(`Toutes les catégories (${familles.length}) →`, `جميع الأصناف (${familles.length}) ←`)}
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="col-span-8 p-5">
+                    <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#EAECEF]">
+                      <h4 className="font-display font-bold text-sm text-[#0F172A]">{getUnivTitle(activeUnivers, univers, lang)}</h4>
+                      <Link to={`/boutique?univers=${activeUnivers}`} className="text-xs font-semibold text-[#1D4ED8] hover:underline">
+                        {t('Tout voir', 'شوف الكل')}
+                      </Link>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5 max-h-72 overflow-y-auto custom-scroll pe-1">
+                      {categoriesByUnivers(activeUnivers).map((cat) => (
+                        <Link
+                          key={cat.id}
+                          to={`/categorie/${cat.slug}`}
+                          className="flex items-center justify-between p-2 rounded-lg hover:bg-[#F7F8FA] transition-colors"
+                        >
+                          <span className="text-xs font-medium text-[#1E293B] truncate pe-2">{getCatLabel(cat, cat.libelle, lang)}</span>
+                          <span className="text-[11px] text-[#64748B] shrink-0">{cat.nb_articles}</span>
+                        </Link>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
+
+            <nav className="flex items-center gap-6 text-sm font-semibold text-[#1E293B]">
+              <Link to="/" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                {t('Accueil', 'الرئيسية')}
+              </Link>
+              <Link to="/boutique" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                {t('Boutique', 'المتجر')}
+              </Link>
+              <Link to="/blog" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                {t('Blog', 'المدونة')}
+              </Link>
+              <Link to="/services" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                {t('Services BADRPHONE', 'خدمات BADRPHONE')}
+              </Link>
+              <Link to="/nos-marques" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                {t('Nos marques', 'الماركات ديالنا')}
+              </Link>
+              <Link to="/b2b" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                {t('B2B & Coopération', 'البيع بالجملة B2B')}
+              </Link>
+            </nav>
           </div>
 
-          {/* Menu principal exact inspiré d'iboga.ma */}
-          <nav className="flex items-center gap-5 text-sm font-medium">
-            <Link to="/" className="py-3 hover:text-[#22D3EE] transition-colors">
-              Accueil
-            </Link>
-            <Link to="/boutique" className="py-3 hover:text-[#22D3EE] transition-colors">
-              Boutique
-            </Link>
-            <Link to="/familles" className="py-3 hover:text-[#22D3EE] transition-colors">
-              Familles
-            </Link>
-            <Link to="/packs-offres" className="py-3 text-[#22D3EE] font-semibold hover:text-white transition-colors">
-              Packs &amp; Offres
-            </Link>
-            <Link to="/nos-marques" className="py-3 hover:text-[#22D3EE] transition-colors">
-              Nos Marques
-            </Link>
-            <Link to="/services" className="py-3 hover:text-[#22D3EE] transition-colors">
-              Services
-            </Link>
-            <Link to="/blog" className="py-3 hover:text-[#22D3EE] transition-colors">
-              Blog
-            </Link>
-            <Link to="/b2b" className="py-3 hover:text-[#22D3EE] transition-colors">
-              B2B &amp; Coopération
-            </Link>
-            <Link to="/contact" className="py-3 hover:text-[#22D3EE] transition-colors">
-              Contact
-            </Link>
-          </nav>
+          <Link to="/packs-offres" className="text-xs font-bold text-[#1D4ED8] hover:underline shrink-0">
+            {t('Packs & Offres →', 'الباقات والعروض ←')}
+          </Link>
         </div>
       </div>
 
-      {/* Menu Mobile Drawer */}
+      {/* Menu Mobile */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-[70] flex lg:hidden">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
           <div className="relative w-80 max-w-[85vw] bg-white h-full overflow-y-auto p-5 flex flex-col gap-4 z-10">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
-              <span className="font-display font-extrabold text-lg text-[#0B132B]">Menu {parametres.boutique_nom}</span>
+            <div className="flex items-center justify-between pb-3 border-b border-[#EAECEF]">
+              <BrandLogo />
               <button onClick={() => setMobileMenuOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="flex items-center justify-between bg-[#F7F8FA] p-2.5 rounded-xl">
+              <span className="text-xs font-bold inline-flex items-center gap-1.5">
+                <Globe className="w-4 h-4 text-[#1D4ED8]" /> {t('Langue', 'اللغة')}
+              </span>
+              <LangSwitcher />
+            </div>
             <nav className="flex flex-col gap-1 text-sm font-semibold text-[#0F172A]">
               {[
-                ['/', 'Accueil'],
-                ['/boutique', 'Boutique complète'],
-                ['/familles', `Toutes les Familles (${familles.length})`],
-                ['/packs-offres', 'Packs & Offres Promo'],
-                ['/nos-marques', 'Nos Marques'],
-                ['/services', 'Services & Réparation'],
-                ['/blog', 'Blog & Guides'],
-                ['/b2b', 'B2B & Coopération'],
-                ['/suivi-commande', 'Suivi de commande'],
-                ['/livraison-retours', 'Livraison & Retours'],
-                ['/contact', 'Contact & SAV'],
-                ['/mon-compte', 'Mon Compte'],
-                ['/admin', 'Administration'],
+                ['/', t('Accueil', 'الرئيسية')],
+                ['/boutique', t('Boutique', 'المتجر')],
+                ['/categories', t(`Toutes les catégories (${familles.length})`, `جميع الأصناف (${familles.length})`)],
+                ['/packs-offres', t('Packs & Offres', 'الباقات والعروض')],
+                ['/nos-marques', t('Nos marques', 'الماركات ديالنا')],
+                ['/services', t('Services BADRPHONE', 'خدمات BADRPHONE')],
+                ['/blog', t('Blog', 'المدونة')],
+                ['/b2b', t('B2B & Coopération', 'البيع بالجملة B2B')],
+                ['/suivi-commande', t('Suivi de commande', 'تبع الطلبية')],
+                ['/livraison-retours', t('Livraison & Retours', 'التوصيل والاسترجاع')],
+                ['/contact', t('Contact', 'تواصل معانا')],
+                ['/mon-compte', t('Mon compte', 'حسابي')],
+                ['/admin', t('Administration', 'الإدارة')],
               ].map(([to, label]) => (
-                <Link key={to} to={to} className="px-3 py-2.5 rounded-xl hover:bg-[#F4F7FB] hover:text-[#1D4ED8]">
+                <Link key={to} to={to} className="px-3 py-2.5 rounded-lg hover:bg-[#F7F8FA] hover:text-[#1D4ED8]">
                   {label}
                 </Link>
               ))}
@@ -433,4 +445,3 @@ export default function Header() {
     </header>
   );
 }
-

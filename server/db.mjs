@@ -47,7 +47,12 @@ export async function getDbClient() {
   if (!sqliteDb) {
     fs.mkdirSync(path.dirname(SQLITE_PATH), { recursive: true });
     sqliteDb = new DatabaseSync(SQLITE_PATH);
-    sqliteDb.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    sqliteDb.exec('PRAGMA busy_timeout = 5000;');
+    try {
+      sqliteDb.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    } catch {
+      sqliteDb.exec('PRAGMA foreign_keys = ON;');
+    }
   }
   return sqliteDb;
 }
@@ -334,6 +339,15 @@ export function getDefaultBlogPosts() {
 }
 
 export async function ensureDatabaseSeeded() {
+  try {
+    const fastRow = await queryOne('SELECT COUNT(*) AS cnt FROM articles');
+    const fastCount = Number(fastRow?.cnt || 0);
+    if (fastCount > 0) {
+      return { mode: DB_MODE, articles: fastCount, seededNow: false };
+    }
+  } catch {
+    // Table pas encore créée : on exécute le schéma ci-dessous
+  }
   const schema = DB_MODE === 'postgres' ? POSTGRES_SCHEMA : SQLITE_SCHEMA;
   await execScript(schema);
 

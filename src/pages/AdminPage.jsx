@@ -95,7 +95,7 @@ export default function AdminPage() {
       body: JSON.stringify(artForm),
     });
     if (res.ok) {
-      notify(editingArt ? 'Article mis à jour' : 'Article créé');
+      notify(editingArt ? 'Produit mis à jour' : 'Produit créé');
       setEditingArt(null);
       setArtForm({ libelle: '', code: '', prix_vente: '', prix_ancien: '', stock_reel: '10', famille_id: familles[0]?.id || '', image_url: '' });
       loadAll();
@@ -107,7 +107,7 @@ export default function AdminPage() {
   };
 
   const deleteArticle = async (id) => {
-    if (!confirm('Supprimer cet article ?')) return;
+    if (!confirm('Supprimer ce produit ?')) return;
     await fetch(`/api/admin/articles/${id}`, { method: 'DELETE', headers: authHeaders() });
     loadAll();
     refreshBootstrap();
@@ -122,7 +122,7 @@ export default function AdminPage() {
     });
     if (res.ok) {
       setNewFamName('');
-      notify('Nouvelle famille ajoutée');
+      notify('Nouvelle catégorie ajoutée');
       loadAll();
       refreshBootstrap();
     }
@@ -147,7 +147,7 @@ export default function AdminPage() {
           </div>
           <div className="text-center">
             <h1 className="font-display font-extrabold text-xl text-[#0B132B]">Administration BADRPHONE</h1>
-            <p className="text-xs text-[#64748B] mt-1">Gestion des Familles, Articles &amp; Commandes</p>
+            <p className="text-xs text-[#64748B] mt-1">Gestion des Catégories, Produits &amp; Commandes</p>
           </div>
           <form onSubmit={handleLogin} className="space-y-3">
             <input
@@ -175,7 +175,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+    <div className="bp-container py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display font-extrabold text-2xl text-[#0B132B]">Back-Office Boutique</h1>
@@ -199,7 +199,7 @@ export default function AdminPage() {
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4">
-            <div className="text-xs text-[#64748B]">Familles / Articles</div>
+            <div className="text-xs text-[#64748B]">Catégories / Produits</div>
             <div className="text-2xl font-extrabold text-[#0B132B] mt-1">{stats.familles_total} / {stats.articles_total}</div>
           </div>
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4">
@@ -220,8 +220,8 @@ export default function AdminPage() {
       {/* Onglets */}
       <div className="flex flex-wrap gap-2">
         {[
-          ['articles', 'Articles', Package],
-          ['familles', 'Familles', Layers],
+          ['articles', 'Produits', Package],
+          ['familles', 'Catégories', Layers],
           ['commandes', 'Commandes', ShoppingCart],
           ['b2b', 'Demandes B2B', Building2],
           ['messages', 'Messages SAV', Mail],
@@ -243,12 +243,12 @@ export default function AdminPage() {
         <div className="space-y-6">
           <form onSubmit={saveArticle} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 grid grid-cols-1 sm:grid-cols-4 gap-3">
             <h3 className="sm:col-span-4 font-display font-bold text-sm text-[#0B132B]">
-              {editingArt ? `Modifier : ${editingArt.libelle}` : 'Ajouter un nouvel article'}
+              {editingArt ? `Modifier : ${editingArt.libelle}` : 'Ajouter un nouveau produit'}
             </h3>
-            <input required placeholder="Libellé *" value={artForm.libelle} onChange={(e) => setArtForm({ ...artForm, libelle: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs" />
+            <input required placeholder="Nom du produit *" value={artForm.libelle} onChange={(e) => setArtForm({ ...artForm, libelle: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs" />
             <input placeholder="Code SKU" value={artForm.code} onChange={(e) => setArtForm({ ...artForm, code: e.target.value })} className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs" />
             <select required value={artForm.famille_id} onChange={(e) => setArtForm({ ...artForm, famille_id: e.target.value })} className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white">
-              <option value="">Famille *</option>
+              <option value="">Catégorie *</option>
               {familles.map((f) => <option key={f.id} value={f.id}>{f.libelle}</option>)}
             </select>
             <input required type="number" step="0.01" placeholder="Prix vente DH *" value={artForm.prix_vente} onChange={(e) => setArtForm({ ...artForm, prix_vente: e.target.value })} className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs" />
@@ -257,7 +257,7 @@ export default function AdminPage() {
             <input placeholder="URL image (optionnel)" value={artForm.image_url} onChange={(e) => setArtForm({ ...artForm, image_url: e.target.value })} className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs" />
             <div className="sm:col-span-4 flex gap-2">
               <button type="submit" className="px-4 py-2 rounded-xl bg-[#1D4ED8] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
-                <Plus className="w-4 h-4" /> {editingArt ? 'Enregistrer' : 'Créer article'}
+                <Plus className="w-4 h-4" /> {editingArt ? 'Enregistrer' : 'Créer produit'}
               </button>
               {editingArt && (
                 <button type="button" onClick={() => setEditingArt(null)} className="px-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-bold cursor-pointer">
@@ -269,7 +269,7 @@ export default function AdminPage() {
 
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
             <input
-              placeholder="Rechercher un article par nom, code ou code-barres..."
+              placeholder="Rechercher un produit par nom, code ou code-barres..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="w-full mb-4 px-4 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
@@ -279,8 +279,8 @@ export default function AdminPage() {
                 <thead>
                   <tr className="border-b border-[#E2E8F0] text-[#64748B]">
                     <th className="py-2.5">Code</th>
-                    <th className="py-2.5">Libellé</th>
-                    <th className="py-2.5">Famille</th>
+                    <th className="py-2.5">Produit</th>
+                    <th className="py-2.5">Catégorie</th>
                     <th className="py-2.5">Achat HT</th>
                     <th className="py-2.5">Vente TTC</th>
                     <th className="py-2.5">Stock</th>
@@ -331,18 +331,18 @@ export default function AdminPage() {
       {tab === 'familles' && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-5">
           <form onSubmit={createFamily} className="flex flex-wrap gap-3">
-            <input required placeholder="Nom nouvelle famille" value={newFamName} onChange={(e) => setNewFamName(e.target.value)} className="flex-1 px-3.5 py-2 rounded-xl border border-[#CBD5E1] text-sm" />
+            <input required placeholder="Nom nouvelle catégorie" value={newFamName} onChange={(e) => setNewFamName(e.target.value)} className="flex-1 px-3.5 py-2 rounded-xl border border-[#CBD5E1] text-sm" />
             <select value={newFamUnivers} onChange={(e) => setNewFamUnivers(e.target.value)} className="px-3.5 py-2 rounded-xl border border-[#CBD5E1] text-sm bg-white">
               {Object.entries(univers).map(([k, u]) => <option key={k} value={k}>{u.titre}</option>)}
             </select>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer">+ Ajouter Famille</button>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer">+ Ajouter Catégorie</button>
           </form>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {familles.map((f) => (
               <div key={f.id} className="p-3.5 rounded-xl border border-[#E2E8F0] flex items-center justify-between text-xs">
                 <div>
                   <div className="font-bold text-[#0B132B]">{f.libelle}</div>
-                  <div className="text-[#64748B]">Code: {f.code} • {f.nb_articles} articles</div>
+                  <div className="text-[#64748B]">Code: {f.code} • {f.nb_articles} produits</div>
                 </div>
               </div>
             ))}

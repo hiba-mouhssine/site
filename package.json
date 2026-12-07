@@ -7,8 +7,12 @@
   "scripts": {
     "seed": "node --no-warnings scripts/import-backup.mjs",
     "dev": "node --no-warnings server/index.mjs",
+    "dev:web": "node --no-warnings --watch-path=server server/index.mjs",
+    "dev:mobile": "node --no-warnings --watch-path=server server/index.mjs --mobile",
     "build": "vite build",
-    "start": "node --no-warnings server/index.mjs --prod"
+    "start": "node --no-warnings server/index.mjs --prod",
+    "start:web": "node --no-warnings server/index.mjs --prod",
+    "start:mobile": "node --no-warnings server/index.mjs --prod --mobile"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
