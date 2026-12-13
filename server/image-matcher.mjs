@@ -4,6 +4,8 @@ import path from 'node:path';
 const IMAGE_SOURCES = [
   { dir: path.resolve(process.cwd(), 'images_articles'), prefix: '/images-articles' },
   { dir: path.resolve(process.cwd(), 'images_articles_v2'), prefix: '/images-articles-v2' },
+  { dir: path.resolve(process.cwd(), 'images_services', 'images_services'), prefix: '/images-services' },
+  { dir: path.resolve(process.cwd(), 'images_services'), prefix: '/images-services' },
 ];
 
 let cachedMap = null;
@@ -28,7 +30,11 @@ function getAvailableImagesMap() {
 }
 
 function img(name) {
-  return getAvailableImagesMap().get(String(name || '').toLowerCase()) || null;
+  const raw = String(name || '').toLowerCase();
+  if (!raw) return null;
+  const map = getAvailableImagesMap();
+  const webpKey = raw.replace(/\.(png|jpe?g)$/i, '.webp');
+  return map.get(webpKey) || map.get(raw) || null;
 }
 
 // Photos v1 (images_articles)
@@ -51,6 +57,14 @@ const RING_LIGHT = 'ringlight.png';
 const ROUTER_WIFI = 'routeur_wifi_huawei_original.png';
 const TV_BOX = 'tv_box.png';
 
+// Photos services (images_services)
+const SVC_INCASSABLE = 'incassable_transparent.png';
+const SVC_POUCHETTE_PHOTO = 'netoyage.png';   // Photo réelle d'une coque / pouchette silicone
+const SVC_NETTOYAGE_PHOTO = 'pouchette.png';  // Photo réelle du kit de nettoyage smartphone
+const SVC_REPAIR_1 = 'service_badr_phone_1.png';
+const SVC_REPAIR_3 = 'service_badr_phone_3.png';
+const SVC_REPAIR_10 = 'service_badr_phone_10.png'; // Connecteurs de charge (V8 / Type-C) + fer à souder
+
 const CATEGORY_PHOTO = {
   63: CHARGER, 64: CHARGER, 65: CHARGER, 66: CHARGER, 67: CHARGER, 68: CHARGER, 70: CHARGER, 96: CHARGER,
   69: POWERBANK,
@@ -69,6 +83,8 @@ const CATEGORY_PHOTO = {
   98: USB_SD,
   102: CAMERA,
   103: STARRY_SKY,
+  // Services & Réparation
+  105: SVC_REPAIR_1,
 };
 
 export function categoryPlaceholder(familleId) {
@@ -91,6 +107,24 @@ export function matchProductImage(id, code, libelle = '', familleId = 0) {
       const hit = img(`${key}.${ext}`);
       if (hit) return hit;
     }
+  }
+
+  // 1b. Services Atelier & Réparation (famille 105) — correspondance basée sur le visuel réel
+  if (fid === 105) {
+    const numId = Number(id);
+    if (numId === 1434 || /INCASSABL/i.test(up)) return img(SVC_INCASSABLE) || categoryPlaceholder(fid);
+    if (numId === 1433 || /POUCHETTE|POCHETTE/i.test(up)) return img(SVC_POUCHETTE_PHOTO) || categoryPlaceholder(fid);
+    if (numId === 1400 || /NETOYAGE|NETTOYAGE/i.test(up)) return img(SVC_NETTOYAGE_PHOTO) || categoryPlaceholder(fid);
+    if ([1396, 1397, 1398, 1399, 1424].includes(numId) || /CONNECTEUR|SERVICE\s*BADR\s*PHONE\s*10/i.test(up)) {
+      return img(SVC_REPAIR_10) || categoryPlaceholder(fid);
+    }
+    if ([1423, 1425].includes(numId) || /SERVICE\s*BADR\s*PHONE\s*3/i.test(up)) {
+      return img(SVC_REPAIR_3) || categoryPlaceholder(fid);
+    }
+    if ([1421, 1422].includes(numId) || /SERVICE\s*BADR\s*PHONE\s*1/i.test(up)) {
+      return img(SVC_REPAIR_1) || categoryPlaceholder(fid);
+    }
+    return getCategoryImage(fid);
   }
 
   // 2. Correspondances exactes produits phares v2

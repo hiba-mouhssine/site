@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Truck, Banknote, ShieldCheck, Headphones } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Truck, Banknote, ShieldCheck, Headphones, Flame, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getBlogPostData, getCatLabel } from '../i18n/darija';
+import { getCatLabel } from '../i18n/darija';
 import MobileProductCard from './MobileProductCard';
+import BrandMark, { sortBrandsForShowcase } from '../components/BrandMark';
+import { getFlareTheme } from '../utils/flareThemes';
 
 const MOBILE_SLIDES = [
   {
@@ -16,7 +18,7 @@ const MOBILE_SLIDES = [
     ctaFr: 'Voir les chargeurs',
     ctaAry: 'شوف الشارجورات',
     to: '/boutique?univers=chargeurs-energie',
-    image: '/images-articles/adaptateur_chargeur_rapide_67w.png',
+    image: '/images-articles/adaptateur_chargeur_rapide_67w.webp',
   },
   {
     kickerFr: 'AUTONOMIE 30 000 mAh',
@@ -28,7 +30,7 @@ const MOBILE_SLIDES = [
     ctaFr: 'Voir les Power Banks',
     ctaAry: 'شوف الباور بانك',
     to: '/categorie/power-banks-batteries-externes-69',
-    image: '/images-articles/batterie_externe_30000mah.png',
+    image: '/images-articles/batterie_externe_30000mah.webp',
   },
   {
     kickerFr: 'AUDIO & CONNECTÉS',
@@ -40,30 +42,63 @@ const MOBILE_SLIDES = [
     ctaFr: 'Découvrir l’audio',
     ctaAry: 'كتاشف الصوتيات',
     to: '/boutique?univers=audio-kits-son',
-    image: '/images-articles/montre_connectee_amoled.png',
+    image: '/images-articles/montre_connectee_amoled.webp',
   },
 ];
 
 const CURATED_CAT_IDS = [65, 69, 58, 98, 62, 81, 91, 75, 82, 83, 87, 89, 102];
 
 export default function MobileHomePage() {
-  const { familles, marques, lang, t } = useStore();
+  const { familles, marques, lang, t, techToken, techAuthHeaders } = useStore();
   const [homeData, setHomeData] = useState(null);
   const [slideIdx, setSlideIdx] = useState(0);
   const [activeFilter, setActiveFilter] = useState('nouveautes');
   const [visibleCount, setVisibleCount] = useState(6);
 
   useEffect(() => {
-    fetch('/api/home')
+    fetch('/api/home', { headers: techAuthHeaders() })
       .then((r) => r.json())
       .then((d) => setHomeData(d))
       .catch(console.error);
-  }, []);
+  }, [techToken]);
+
+  const { slides, hasFlareSlides } = useMemo(() => {
+    const promos = homeData?.promos || [];
+    const flares = homeData?.promoFlares || [];
+    if (promos.length > 0 && flares.length > 0) {
+      const maxDiscount = promos.reduce((m, p) => Math.max(m, Number(p.discount_percent || 0)), 0);
+      const promoCount = promos.length;
+      const fallbackImg = promos[0]?.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp';
+      const flareSlides = flares.map((f) => ({
+        isFlare: true,
+        id: f.id,
+        theme: f.theme || 'crimson',
+        kickerFr: f.badge_fr || 'PROMO FLASH',
+        kickerAry: f.badge_ary || 'برومو فلاش',
+        titleFr: f.titre_fr,
+        titleAry: f.titre_ary || f.titre_fr,
+        subFr: f.sous_titre_fr || '',
+        subAry: f.sous_titre_ary || f.sous_titre_fr || '',
+        ctaFr: f.cta_fr || 'Profiter des promos',
+        ctaAry: f.cta_ary || 'استافد من التخفيضات',
+        to: f.cta_link || '/boutique?promo=1',
+        image: f.image_url || fallbackImg,
+        maxDiscount,
+        promoCount,
+      }));
+      return { slides: [...flareSlides, ...MOBILE_SLIDES], hasFlareSlides: true };
+    }
+    return { slides: MOBILE_SLIDES, hasFlareSlides: false };
+  }, [homeData]);
 
   useEffect(() => {
-    const id = setInterval(() => setSlideIdx((s) => (s + 1) % MOBILE_SLIDES.length), 5500);
+    setSlideIdx(0);
+  }, [hasFlareSlides]);
+
+  useEffect(() => {
+    const id = setInterval(() => setSlideIdx((s) => (s + 1) % slides.length), 5500);
     return () => clearInterval(id);
-  }, []);
+  }, [slides.length]);
 
   const topCategories = useMemo(() => {
     const byId = new Map(familles.map((f) => [f.id, f]));
@@ -88,7 +123,8 @@ export default function MobileHomePage() {
     return homeData.audioSmartwatch || [];
   }, [homeData, activeFilter]);
 
-  const slide = MOBILE_SLIDES[slideIdx];
+  const slide = slides[slideIdx % slides.length] || slides[0];
+  const activeFlareTheme = slide?.isFlare ? getFlareTheme(slide.theme) : null;
 
   return (
     <div className="w-full max-w-full min-w-0 overflow-x-hidden space-y-5 pb-4">
@@ -99,11 +135,32 @@ export default function MobileHomePage() {
             <img
               src={slide.image}
               alt={t(slide.titleFr, slide.titleAry)}
+              width={430}
+              height={242}
+              fetchPriority="high"
+              decoding="async"
               className="w-full h-full object-cover object-center block"
             />
+            {slide.isFlare && activeFlareTheme && (
+              <>
+                <span className="absolute top-2.5 start-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0B132B]/80 text-white text-[10px] font-extrabold uppercase tracking-wider backdrop-blur-xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FB7185] animate-pulse" />
+                  <Flame className="w-3 h-3 text-[#FB7185]" />
+                  <span>{t(slide.kickerFr, slide.kickerAry)}</span>
+                </span>
+                {slide.maxDiscount > 0 && (
+                  <span
+                    className={`absolute top-2.5 end-2.5 px-2.5 py-1 rounded-full text-[10px] font-black shadow ${activeFlareTheme.accentPill}`}
+                    dir="ltr"
+                  >
+                    -{slide.maxDiscount}% MAX
+                  </span>
+                )}
+              </>
+            )}
             <button
               type="button"
-              onClick={() => setSlideIdx((s) => (s - 1 + MOBILE_SLIDES.length) % MOBILE_SLIDES.length)}
+              onClick={() => setSlideIdx((s) => (s - 1 + slides.length) % slides.length)}
               aria-label={t('Précédent', 'السابق')}
               className="absolute start-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 shadow flex items-center justify-center text-[#0F172A] cursor-pointer"
             >
@@ -111,7 +168,7 @@ export default function MobileHomePage() {
             </button>
             <button
               type="button"
-              onClick={() => setSlideIdx((s) => (s + 1) % MOBILE_SLIDES.length)}
+              onClick={() => setSlideIdx((s) => (s + 1) % slides.length)}
               aria-label={t('Suivant', 'التالي')}
               className="absolute end-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 shadow flex items-center justify-center text-[#0F172A] cursor-pointer"
             >
@@ -119,31 +176,52 @@ export default function MobileHomePage() {
             </button>
           </div>
 
-          <div className="p-4 bg-gradient-to-r from-[#0B132B] to-[#1D4ED8] text-white">
-            <span className="inline-block px-2 py-0.5 rounded bg-white/15 text-[#38BDF8] text-[9.5px] font-extrabold uppercase tracking-wider">
-              {t(slide.kickerFr, slide.kickerAry)}
-            </span>
+          <div
+            className={`p-4 text-white bg-gradient-to-r ${
+              slide.isFlare && activeFlareTheme ? activeFlareTheme.mobileBg : 'from-[#0B132B] to-[#1D4ED8]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9.5px] font-extrabold uppercase tracking-wider ${
+                  slide.isFlare && activeFlareTheme ? activeFlareTheme.badgeBg : 'bg-white/15 text-[#38BDF8]'
+                }`}
+              >
+                {slide.isFlare && <Flame className="w-2.5 h-2.5" />}
+                <span>{t(slide.kickerFr, slide.kickerAry)}</span>
+              </span>
+              {slide.isFlare && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/15 text-white text-[9.5px] font-bold">
+                  <Sparkles className="w-2.5 h-2.5" />
+                  <span>{t(`${slide.promoCount} promos`, `${slide.promoCount} عرض`)}</span>
+                </span>
+              )}
+            </div>
             <h1 className="font-display font-extrabold text-base leading-snug mt-1">
               {t(slide.titleFr, slide.titleAry)}
             </h1>
-            <p className="text-[11px] text-slate-200 mt-0.5">{t(slide.subFr, slide.subAry)}</p>
+            <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-2">{t(slide.subFr, slide.subAry)}</p>
 
             <div className="mt-3 flex items-center justify-between gap-2">
               <Link
                 to={slide.to}
-                className="px-3.5 py-2 rounded-lg bg-white text-[#0B132B] text-xs font-extrabold inline-flex items-center gap-1"
+                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 shadow-xs ${
+                  slide.isFlare && activeFlareTheme ? activeFlareTheme.ctaClass : 'bg-white text-[#0B132B]'
+                }`}
               >
                 {t(slide.ctaFr, slide.ctaAry)} <ArrowRight className="w-3.5 h-3.5 rtl-flip" />
               </Link>
               <div className="flex gap-1.5">
-                {MOBILE_SLIDES.map((_, i) => (
+                {slides.map((s, i) => (
                   <button
-                    key={i}
+                    key={s.id || i}
                     type="button"
                     onClick={() => setSlideIdx(i)}
                     aria-label={`Slide ${i + 1}`}
                     className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      i === slideIdx ? 'w-5 bg-[#38BDF8]' : 'w-1.5 bg-white/40'
+                      i === slideIdx % slides.length
+                        ? `w-5 ${slide.isFlare && activeFlareTheme ? activeFlareTheme.dotActive : 'bg-[#38BDF8]'}`
+                        : 'w-1.5 bg-white/40'
                     }`}
                   />
                 ))}
@@ -166,8 +244,8 @@ export default function MobileHomePage() {
 
         <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-3 pb-1">
           {topCategories.map((cat) => {
-            const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
-            const isWhiteV2 = imgSrc.includes('images-articles-v2');
+            const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp';
+            const isWhiteV2 = imgSrc.includes('images-articles-v2') || imgSrc.includes('images-services');
             return (
               <Link
                 key={cat.id}
@@ -178,8 +256,11 @@ export default function MobileHomePage() {
                   <img
                     src={imgSrc}
                     alt={getCatLabel(cat, cat.libelle, lang)}
+                    width={68}
+                    height={68}
                     className={`w-full h-full object-center block ${isWhiteV2 ? 'object-contain p-1' : 'object-cover'}`}
                     loading="lazy"
+                    decoding="async"
                   />
                 </div>
                 <span className="text-[10.5px] font-bold text-[#0F172A] text-center leading-tight line-clamp-2">
@@ -191,25 +272,48 @@ export default function MobileHomePage() {
         </div>
       </section>
 
-      {/* 3. Section WoodMart "Les Meilleures Offres" */}
-      {homeData?.packs?.length > 0 && (
-        <section className="w-full min-w-0 px-3">
-          <div className="flex items-end justify-between border-b border-[#EAECEF] pb-2 mb-3">
-            <h2 className="font-display font-extrabold text-base text-[#0F172A] border-b-2 border-[#1D4ED8] pb-2 -mb-[9px]">
-              {t('Les Meilleures Offres', 'أفضل العروض')}
-            </h2>
-            <Link to="/packs-offres" className="text-xs font-extrabold text-[#1D4ED8]">
-              {t('Voir tout →', 'شوف الكل ←')}
-            </Link>
-          </div>
+      {/* 3. Panneau Flare Promotions (s'affiche uniquement s'il y a des promotions actives) */}
+      {homeData?.promos?.length > 0 && (() => {
+        const maxDiscount = Math.max(...homeData.promos.map((p) => Number(p.discount_percent || 0)));
+        return (
+          <section className="w-full min-w-0 px-3">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B132B] via-[#500724] to-[#BE123C] p-3.5 shadow-md space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E11D48] text-white text-[10px] font-extrabold uppercase">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping" />
+                      <Flame className="w-3 h-3 text-amber-200" />
+                      <span>{t('PROMO FLASH', 'عروض حصرية')}</span>
+                    </span>
+                    {maxDiscount > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-[#0B132B] text-[10px] font-extrabold" dir="ltr">
+                        <Sparkles className="w-3 h-3" />
+                        -{maxDiscount}% MAX
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="font-display font-extrabold text-sm text-white truncate">
+                    {t('Promotions du Moment', 'أحسن التخفيضات دابا')}
+                  </h2>
+                </div>
+                <Link
+                  to="/packs-offres"
+                  className="px-3 py-1.5 rounded-xl bg-white text-[#9F1239] text-[11px] font-extrabold shrink-0"
+                >
+                  {t('Tout voir →', 'شوف الكل ←')}
+                </Link>
+              </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            {homeData.packs.slice(0, 6).map((p) => (
-              <MobileProductCard key={p.id} article={p} />
-            ))}
-          </div>
-        </section>
-      )}
+              <div className="grid grid-cols-2 gap-2.5">
+                {homeData.promos.slice(0, 6).map((p) => (
+                  <MobileProductCard key={p.id} article={p} />
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* 4. Bannière Promo + Grille 2x2 Engagements */}
       <section className="w-full min-w-0 px-3 space-y-2.5">
@@ -314,7 +418,7 @@ export default function MobileHomePage() {
         </div>
       </section>
 
-      {/* 6. Marques & Guides du Blog */}
+      {/* 6. Marques */}
       {marques.length > 0 && (
         <section className="w-full min-w-0">
           <div className="px-3 flex items-center justify-between mb-2">
@@ -325,46 +429,18 @@ export default function MobileHomePage() {
               {t('Tout voir →', 'شوف الكل ←')}
             </Link>
           </div>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar px-3">
-            {marques.slice(0, 12).map((m) => (
+          <div className="flex gap-2 overflow-x-auto no-scrollbar px-3 pb-1">
+            {sortBrandsForShowcase(marques).slice(0, 12).map((m) => (
               <Link
                 key={m.id}
                 to={`/boutique?marque=${encodeURIComponent(m.slug)}`}
-                className="px-3.5 py-2 rounded-xl bg-white border border-[#EAECEF] shrink-0 text-center"
+                className="min-w-[96px] px-2.5 py-2 rounded-2xl bg-white border border-[#EAECEF] shrink-0 text-center flex flex-col items-center gap-1"
               >
-                <div className="text-xs font-extrabold text-[#0F172A] whitespace-nowrap">{m.nom}</div>
-                <div className="text-[10px] text-[#64748B]">{m.nb_articles} {t('produits', 'منتوج')}</div>
+                <BrandMark slug={m.slug} name={m.nom} size="sm" />
+                <div className="text-[11px] font-extrabold text-[#0F172A] whitespace-nowrap">{m.nom}</div>
+                <div className="text-[9.5px] text-[#64748B]">{m.nb_articles} {t('produits', 'منتوج')}</div>
               </Link>
             ))}
-          </div>
-        </section>
-      )}
-
-      {homeData?.blogs?.length > 0 && (
-        <section className="w-full min-w-0 px-3">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="font-display font-extrabold text-sm text-[#0F172A]">
-              {t('Guides & Conseils', 'نصائح الشراء')}
-            </h2>
-            <Link to="/blog" className="text-xs font-bold text-[#1D4ED8]">
-              {t('Blog →', 'المدونة ←')}
-            </Link>
-          </div>
-          <div className="space-y-2">
-            {homeData.blogs.slice(0, 2).map((raw) => {
-              const post = getBlogPostData(raw, lang);
-              return (
-                <Link
-                  key={post.id}
-                  to={`/blog/${post.slug}`}
-                  className="block bg-white rounded-xl border border-[#EAECEF] p-3.5"
-                >
-                  <span className="text-[10px] font-extrabold uppercase text-[#1D4ED8]">{post.categorie}</span>
-                  <h3 className="font-display font-bold text-xs text-[#0F172A] mt-0.5 line-clamp-2">{post.titre}</h3>
-                  <p className="text-[11px] text-[#64748B] mt-1 line-clamp-2">{post.resume}</p>
-                </Link>
-              );
-            })}
           </div>
         </section>
       )}

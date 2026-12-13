@@ -2,10 +2,12 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import express from 'express';
-import { ensureDatabaseSeeded, DB_MODE, queryOne } from './db.mjs';
+import { ensureDatabaseSeeded, DB_MODE, queryAll, queryOne } from './db.mjs';
 import publicRoutes from './routes/public.mjs';
 import adminRoutes from './routes/admin.mjs';
+import technicienRoutes from './routes/technicien.mjs';
 
 const isProd = process.argv.includes('--prod') || process.env.NODE_ENV === 'production';
 const isMobileEdition = process.argv.includes('--mobile') || process.env.APP_EDITION === 'mobile';
@@ -17,21 +19,169 @@ async function startServer() {
   console.log(`[DB] Mode=${seedInfo.mode} | Articles=${seedInfo.articles} | AutoSeed=${seedInfo.seededNow}`);
 
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', true);
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '2mb' }));
 
-  // Servir les photos produits depuis images_articles/ et images_articles_v2/
-  const imgMaxAge = isProd ? '1h' : 0;
+  // En-têtes de sécurité et SEO
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  // Compression Brotli & Gzip à la volée pour HTML, CSS, JS, JSON, SVG, XML
+  app.use((req, res, next) => {
+    const ae = String(req.headers['accept-encoding'] || '');
+    const algo = ae.includes('br') ? 'br' : ae.includes('gzip') ? 'gzip' : '';
+    if (!algo) return next();
+
+    const origEnd = res.end.bind(res);
+    const chunks = [];
+    const origWrite = res.write.bind(res);
+
+    const shouldCompress = () => {
+      if (res.headersSent || res.getHeader('Content-Encoding')) return false;
+      const ct = String(res.getHeader('Content-Type') || '');
+      return /^(text\/|application\/(javascript|json|xml)|image\/svg\+xml)/i.test(ct);
+    };
+
+    res.write = (chunk, encoding, cb) => {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+      if (typeof cb === 'function') cb();
+      return true;
+    };
+
+    res.end = (chunk, encoding, cb) => {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+      const buf = Buffer.concat(chunks);
+      if (buf.length < 1024 || !shouldCompress()) {
+        res.write = origWrite;
+        res.end = origEnd;
+        return origEnd(buf, cb);
+      }
+      const compressFn = algo === 'br' ? zlib.brotliCompress : zlib.gzip;
+      compressFn(buf, (err, compressed) => {
+        if (err) {
+          res.write = origWrite;
+          res.end = origEnd;
+          return origEnd(buf, cb);
+        }
+        res.setHeader('Content-Encoding', algo);
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.removeHeader('Content-Length');
+        res.write = origWrite;
+        res.end = origEnd;
+        origEnd(compressed, cb);
+      });
+    };
+    next();
+  });
+
+  // Négociation automatique WebP + cache long pour les images
+  const imgMaxAge = isProd ? '30d' : '1h';
+  const staticImgOpts = {
+    maxAge: imgMaxAge,
+    setHeaders: (res) => {
+      res.setHeader('Vary', 'Accept');
+    },
+  };
+  const webpMiddleware = (dir) => (req, res, next) => {
+    const accept = String(req.headers.accept || '');
+    if (accept.includes('image/webp') && /\.(png|jpe?g)$/i.test(req.path)) {
+      const candidate = path.join(dir, req.path.replace(/\.(png|jpe?g)$/i, '.webp'));
+      if (fs.existsSync(candidate)) {
+        req.url = req.url.replace(/\.(png|jpe?g)(\?|$)/i, '.webp$2');
+      }
+    }
+    next();
+  };
+
   const imagesDir = path.resolve(process.cwd(), 'images_articles');
   if (fs.existsSync(imagesDir)) {
-    app.use('/images-articles', express.static(imagesDir, { maxAge: imgMaxAge }));
-    app.use('/images_articles', express.static(imagesDir, { maxAge: imgMaxAge }));
+    app.use('/images-articles', webpMiddleware(imagesDir), express.static(imagesDir, staticImgOpts));
+    app.use('/images_articles', webpMiddleware(imagesDir), express.static(imagesDir, staticImgOpts));
   }
   const imagesV2Dir = path.resolve(process.cwd(), 'images_articles_v2');
   if (fs.existsSync(imagesV2Dir)) {
-    app.use('/images-articles-v2', express.static(imagesV2Dir, { maxAge: imgMaxAge }));
-    app.use('/images_articles_v2', express.static(imagesV2Dir, { maxAge: imgMaxAge }));
+    app.use('/images-articles-v2', webpMiddleware(imagesV2Dir), express.static(imagesV2Dir, staticImgOpts));
+    app.use('/images_articles_v2', webpMiddleware(imagesV2Dir), express.static(imagesV2Dir, staticImgOpts));
   }
+  const imagesServicesNestedDir = path.resolve(process.cwd(), 'images_services', 'images_services');
+  const imagesServicesDir = path.resolve(process.cwd(), 'images_services');
+  for (const dir of [imagesServicesNestedDir, imagesServicesDir]) {
+    if (fs.existsSync(dir)) {
+      app.use('/images-services', webpMiddleware(dir), express.static(dir, staticImgOpts));
+      app.use('/images_services', webpMiddleware(dir), express.static(dir, staticImgOpts));
+    }
+  }
+  const publicDir = path.resolve(process.cwd(), 'public');
+  if (fs.existsSync(publicDir)) {
+    app.use(express.static(publicDir, {
+      maxAge: imgMaxAge,
+      setHeaders: (res, filePath) => {
+        if (/\.(txt|xml)$/i.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+        }
+      },
+    }));
+  }
+
+  // SEO : robots.txt & sitemap.xml dynamiques adaptés au domaine courant
+  app.get('/robots.txt', (req, res) => {
+    const origin = process.env.SITE_URL || `${req.protocol}://${req.get('host')}`;
+    const body = [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /pro/',
+      'Disallow: /espace-technicien',
+      'Disallow: /api/',
+      'Disallow: /panier',
+      'Disallow: /commander',
+      'Disallow: /mon-compte',
+      'Disallow: /favoris',
+      'Disallow: /comparer',
+      '',
+      `Sitemap: ${origin}/sitemap.xml`,
+      '',
+    ].join('\n');
+    res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(body);
+  });
+
+  app.get('/sitemap.xml', async (req, res) => {
+    try {
+      const origin = String(process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+      const today = new Date().toISOString().slice(0, 10);
+      const staticPaths = [
+        ['/', 'daily', '1.0'],
+        ['/boutique', 'daily', '0.9'],
+        ['/categories', 'weekly', '0.9'],
+        ['/packs-offres', 'daily', '0.8'],
+        ['/nos-marques', 'weekly', '0.8'],
+        ['/services', 'weekly', '0.9'],
+        ['/notre-location', 'monthly', '0.8'],
+        ['/contact', 'monthly', '0.7'],
+        ['/livraison-retours', 'monthly', '0.5'],
+        ['/conditions-generales', 'monthly', '0.4'],
+      ];
+      const [familles, articles] = await Promise.all([
+        queryAll('SELECT slug FROM familles WHERE is_active = 1 ORDER BY ordre ASC'),
+        queryAll('SELECT slug FROM articles WHERE is_active = 1 ORDER BY id DESC'),
+      ]);
+      const esc = (s) => String(s || '').replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+      const entries = [
+        ...staticPaths.map(([p, cf, pr]) => `  <url><loc>${esc(origin + p)}</loc><lastmod>${today}</lastmod><changefreq>${cf}</changefreq><priority>${pr}</priority></url>`),
+        ...familles.map((f) => `  <url><loc>${esc(`${origin}/categorie/${encodeURIComponent(f.slug)}`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`),
+        ...articles.map((a) => `  <url><loc>${esc(`${origin}/produit/${encodeURIComponent(a.slug)}`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`),
+      ];
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
+      res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(xml);
+    } catch (err) {
+      res.status(500).send('');
+    }
+  });
 
   // Illustration neutre par catégorie (utilisée quand aucune photo ne correspond au produit)
   app.get('/img/cat/:id.svg', async (req, res) => {
@@ -79,12 +229,22 @@ async function startServer() {
   // Routes API
   app.use('/api', publicRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/technicien', technicienRoutes);
 
   if (isProd) {
     const distDir = path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(distDir)) {
       const indexPath = path.join(distDir, 'index.html');
-      app.use(express.static(distDir, { index: false }));
+      app.use(express.static(distDir, {
+        index: false,
+        maxAge: '365d',
+        immutable: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+          }
+        },
+      }));
       app.get('*', (req, res) => {
         if (req.path.startsWith('/api')) {
           return res.status(404).json({ error: 'Route API introuvable.' });
@@ -94,7 +254,7 @@ async function startServer() {
           '</head>',
           `<script>window.__BP_EDITION__="${EDITION}";</script></head>`
         );
-        res.type('html').send(injectedHtml);
+        res.type('html').set('Cache-Control', 'no-cache, must-revalidate').send(injectedHtml);
       });
     } else {
       console.warn('[WARN] Dossier dist/ introuvable. Lancez "npm run build" avant --prod.');
@@ -118,9 +278,11 @@ async function startServer() {
         middlewareMode: true,
         allowedHosts: true,
         hmr: { server: httpServer },
+        watch: { ignored: ['**/*.mp4', '**/data/**', '**/dist/**'] },
       },
       appType: 'spa',
     });
+    vite.watcher?.on('error', () => {});
     app.use(vite.middlewares);
   }
 

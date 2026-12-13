@@ -67,11 +67,15 @@ export default function ProductCard({ article, view = 'grid' }) {
 
   return (
     <div className="group bg-white rounded-xl border border-[#EAECEF] hover:border-[#1D4ED8]/30 hover:shadow-lg transition-all duration-200 flex flex-col overflow-hidden relative">
-      {article.discount_percent > 0 && (
+      {article.is_prix_technicien ? (
+        <span className="absolute top-3 start-3 z-10 px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-[#059669] text-white shadow-xs">
+          {t('Prix Pro', 'ثمن التقني')} {article.discount_percent > 0 ? `(-${article.discount_percent}%)` : ''}
+        </span>
+      ) : article.discount_percent > 0 ? (
         <span className="absolute top-3 start-3 z-10 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#E11D48] text-white" dir="ltr">
           -{article.discount_percent}%
         </span>
-      )}
+      ) : null}
 
       <div className="absolute top-3 end-3 z-10 flex flex-col gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
         <button

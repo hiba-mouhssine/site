@@ -7,3 +7,10 @@ data/*.sqlite-wal
 data/*.sqlite-shm
 *.log
 
+# Données sensibles (export ERP complet : clients, employés, salaires...) — ne jamais publier
+backup.sql
+
+# Fichiers lourds / sources non nécessaires au déploiement
+Gemini_Generated_Image_*.jpeg
+WhatsApp Image*.jpeg
+WhatsApp Video*.mp4

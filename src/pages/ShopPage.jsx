@@ -6,7 +6,7 @@ import { getCatLabel, getUnivTitle } from '../i18n/darija';
 import ProductCard from '../components/ProductCard';
 
 export default function ShopPage({ mode = 'shop' }) {
-  const { familles, marques, univers, lang, t } = useStore();
+  const { familles, marques, univers, lang, t, techToken, techAuthHeaders } = useStore();
   const { slug: categorieSlug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -47,14 +47,14 @@ export default function ShopPage({ mode = 'shop' }) {
     params.set('page', String(page));
     params.set('limit', '20');
 
-    fetch(`/api/articles?${params.toString()}`)
+    fetch(`/api/articles?${params.toString()}`, { headers: techAuthHeaders() })
       .then((r) => r.json())
       .then((data) => {
         setProduits(data.items || []);
         setPagination(data.pagination || { total: 0, page: 1, totalPages: 1 });
       })
       .finally(() => setLoading(false));
-  }, [categorieParam, universParam, marqueParam, q, minPrice, maxPrice, inStock, sort, page, mode]);
+  }, [categorieParam, universParam, marqueParam, q, minPrice, maxPrice, inStock, sort, page, mode, techToken]);
 
   const updateFilter = (key, val) => {
     const next = new URLSearchParams(searchParams);
@@ -242,7 +242,7 @@ export default function ShopPage({ mode = 'shop' }) {
           </div>
         </aside>
 
-        <main className="lg:col-span-9 xl:col-span-10">
+        <div className="lg:col-span-9 xl:col-span-10">
           {loading ? (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {Array.from({ length: 10 }).map((_, i) => (
@@ -304,7 +304,7 @@ export default function ShopPage({ mode = 'shop' }) {
               )}
             </>
           )}
-        </main>
+        </div>
       </div>
 
       {mobileFilters && (

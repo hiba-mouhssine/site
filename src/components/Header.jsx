@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   LayoutGrid,
   Globe,
+  Instagram,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getCatLabel, getUnivTitle } from '../i18n/darija';
@@ -34,6 +35,9 @@ export default function Header() {
     setLang,
     t,
     formatPrice,
+    technicien,
+    techToken,
+    techAuthHeaders,
   } = useStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -61,7 +65,8 @@ export default function Header() {
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/articles/autocomplete?q=${encodeURIComponent(q)}&famille=${encodeURIComponent(selectedCategorie)}`
+          `/api/articles/autocomplete?q=${encodeURIComponent(q)}&famille=${encodeURIComponent(selectedCategorie)}`,
+          { headers: techAuthHeaders() }
         );
         if (res.ok) {
           const data = await res.json();
@@ -70,7 +75,7 @@ export default function Header() {
       } catch {}
     }, 220);
     return () => clearTimeout(timer);
-  }, [searchQuery, selectedCategorie]);
+  }, [searchQuery, selectedCategorie, techToken]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -123,17 +128,26 @@ export default function Header() {
             </span>
           </div>
           <div className="hidden sm:flex items-center gap-4 shrink-0">
+            <a
+              href={parametres.instagram || 'https://www.instagram.com/badrphonne'}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[#F472B6] hover:text-white font-semibold transition-colors"
+            >
+              <Instagram className="w-3.5 h-3.5" />
+              <span dir="ltr">{parametres.instagram_handle || '@badrphonne'}</span>
+            </a>
             <Link to="/suivi-commande" className="hover:text-white transition-colors">
               {t('Suivi de commande', 'تبع الطلبية')}
             </Link>
             <Link to="/livraison-retours" className="hover:text-white transition-colors">
               {t('Livraison & Retours', 'التوصيل والاسترجاع')}
             </Link>
+            <Link to="/notre-location" className="hover:text-white transition-colors">
+              {t('Notre Location', 'الموقع ديالنا')}
+            </Link>
             <Link to="/contact" className="hover:text-white transition-colors">
               {t('Nous contacter', 'تواصل معانا')}
-            </Link>
-            <Link to="/admin" className="text-[#38BDF8] hover:underline font-medium">
-              {t('Admin', 'الإدارة')}
             </Link>
           </div>
         </div>
@@ -189,6 +203,7 @@ export default function Header() {
               </select>
               <button
                 type="submit"
+                aria-label={t('Rechercher', 'بحث')}
                 className="px-5 py-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Search className="w-4 h-4" />
@@ -228,13 +243,13 @@ export default function Header() {
             <LangSwitcher />
 
             <a
-              href={`tel:${(parametres.telephone || '+212600112233').replace(/\s+/g, '')}`}
+              href={`tel:${(parametres.telephone || '+212663277887').replace(/\s+/g, '')}`}
               className="hidden xl:flex items-center gap-2.5 pe-3 border-e border-[#EAECEF]"
             >
               <PhoneCall className="w-5 h-5 text-[#1D4ED8]" />
               <div className="leading-tight">
-                <div className="text-[11px] text-[#64748B]">{t('Service client 24/7', 'خدمة الكليان 24/7')}</div>
-                <div className="text-xs font-bold text-[#0F172A]" dir="ltr">{parametres.telephone || '+212 6 00 11 22 33'}</div>
+                <div className="text-[11px] text-[#64748B]">{t('Lun – Dim : 10h00 – 23h00', 'الإثنين – الأحد : 10:00 – 23:00')}</div>
+                <div className="text-xs font-bold text-[#0F172A]" dir="ltr">{parametres.telephone || '+212 6 63 27 78 87'}</div>
               </div>
             </a>
 
@@ -380,18 +395,25 @@ export default function Header() {
               <Link to="/boutique" className="py-3 hover:text-[#1D4ED8] transition-colors">
                 {t('Boutique', 'المتجر')}
               </Link>
-              <Link to="/blog" className="py-3 hover:text-[#1D4ED8] transition-colors">
-                {t('Blog', 'المدونة')}
-              </Link>
               <Link to="/services" className="py-3 hover:text-[#1D4ED8] transition-colors">
                 {t('Services BADRPHONE', 'خدمات BADRPHONE')}
               </Link>
               <Link to="/nos-marques" className="py-3 hover:text-[#1D4ED8] transition-colors">
                 {t('Nos marques', 'الماركات ديالنا')}
               </Link>
-              <Link to="/b2b" className="py-3 hover:text-[#1D4ED8] transition-colors">
-                {t('B2B & Coopération', 'البيع بالجملة B2B')}
+              {parametres.activer_b2b === '1' && (
+                <Link to="/b2b" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                  {t('B2B & Coopération', 'البيع بالجملة B2B')}
+                </Link>
+              )}
+              <Link to="/notre-location" className="py-3 hover:text-[#1D4ED8] transition-colors">
+                {t('Notre Location', 'الموقع ديالنا')}
               </Link>
+              {technicien && (
+                <Link to="/espace-technicien" className="py-3 text-[#059669] font-extrabold transition-colors">
+                  {t('Espace Pro ✓', 'حساب التقني ✓')}
+                </Link>
+              )}
             </nav>
           </div>
 
@@ -408,7 +430,7 @@ export default function Header() {
           <div className="relative w-80 max-w-[85vw] bg-white h-full overflow-y-auto p-5 flex flex-col gap-4 z-10">
             <div className="flex items-center justify-between pb-3 border-b border-[#EAECEF]">
               <BrandLogo />
-              <button onClick={() => setMobileMenuOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+              <button type="button" aria-label={t('Fermer le menu', 'إغلاق القائمة')} onClick={() => setMobileMenuOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -426,19 +448,28 @@ export default function Header() {
                 ['/packs-offres', t('Packs & Offres', 'الباقات والعروض')],
                 ['/nos-marques', t('Nos marques', 'الماركات ديالنا')],
                 ['/services', t('Services BADRPHONE', 'خدمات BADRPHONE')],
-                ['/blog', t('Blog', 'المدونة')],
-                ['/b2b', t('B2B & Coopération', 'البيع بالجملة B2B')],
+                ...(parametres.activer_b2b === '1' ? [['/b2b', t('B2B & Coopération', 'البيع بالجملة B2B')]] : []),
+                ['/notre-location', t('Notre Location', 'الموقع ديالنا')],
                 ['/suivi-commande', t('Suivi de commande', 'تبع الطلبية')],
                 ['/livraison-retours', t('Livraison & Retours', 'التوصيل والاسترجاع')],
                 ['/contact', t('Contact', 'تواصل معانا')],
                 ['/mon-compte', t('Mon compte', 'حسابي')],
-                ['/admin', t('Administration', 'الإدارة')],
+                ...(technicien ? [['/espace-technicien', t('Espace Pro ✓', 'حساب التقني ✓')]] : []),
               ].map(([to, label]) => (
                 <Link key={to} to={to} className="px-3 py-2.5 rounded-lg hover:bg-[#F7F8FA] hover:text-[#1D4ED8]">
                   {label}
                 </Link>
               ))}
             </nav>
+            <a
+              href={parametres.instagram || 'https://www.instagram.com/badrphonne'}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-auto flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white text-xs font-bold shadow-xs"
+            >
+              <Instagram className="w-4 h-4" />
+              <span dir="ltr">Instagram {parametres.instagram_handle || '@badrphonne'}</span>
+            </a>
           </div>
         </div>
       )}

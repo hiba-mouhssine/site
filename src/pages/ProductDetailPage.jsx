@@ -17,11 +17,12 @@ import { useStore } from '../context/StoreContext';
 import { getCatLabel, getProductDesc, getSpecKeyLabel } from '../i18n/darija';
 import ProductVisual from '../components/ProductVisual';
 import ProductCard from '../components/ProductCard';
+import { useProductSchema } from '../components/SeoHead';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { addToCart, toggleWishlist, wishlist, toggleCompare, compareList, parametres, regions, notify, lang, isDarija, t, formatPrice } = useStore();
+  const { addToCart, toggleWishlist, wishlist, toggleCompare, compareList, parametres, regions, notify, lang, isDarija, t, formatPrice, techToken, technicien, techAuthHeaders } = useStore();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -29,6 +30,7 @@ export default function ProductDetailPage() {
   const [tab, setTab] = useState('specs');
 
   const [villes, setVilles] = useState([]);
+  useProductSchema(data?.article);
   const [codForm, setCodForm] = useState({
     client_nom: '',
     client_telephone: '',
@@ -42,11 +44,23 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/articles/${encodeURIComponent(slug)}`)
+    fetch(`/api/articles/${encodeURIComponent(slug)}`, { headers: techAuthHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => setData(res))
       .finally(() => setLoading(false));
-  }, [slug]);
+  }, [slug, techToken]);
+
+  useEffect(() => {
+    if (technicien) {
+      setCodForm((prev) => ({
+        ...prev,
+        client_nom: prev.client_nom || technicien.boutique_nom || technicien.nom || '',
+        client_telephone: prev.client_telephone || technicien.telephone || '',
+        ville_nom: prev.ville_nom || technicien.ville || 'Agadir',
+        adresse: prev.adresse || technicien.adresse || '',
+      }));
+    }
+  }, [technicien]);
 
   useEffect(() => {
     const url = codForm.region_id ? `/api/villes?region_id=${codForm.region_id}` : '/api/villes';
@@ -83,7 +97,7 @@ export default function ProductDetailPage() {
   const shippingExpress = subtotalExpress >= freeThreshold ? 0 : selectedVilleObj ? selectedVilleObj.tarif_livraison : 35;
   const totalExpress = subtotalExpress + shippingExpress;
 
-  const waNum = (parametres.whatsapp || '212600112233').replace(/\D/g, '');
+  const waNum = (parametres.whatsapp || '212702911187').replace(/\D/g, '');
   const waText = isDarija
     ? `السلام عليكم BADRPHONE، بغيت نطلب : ${qty}x ${produit.libelle} (المرجع: ${produit.code}) بالتمن ${formatPrice(produit.prix_vente)}.`
     : `Bonjour BADRPHONE, je souhaite commander : ${qty}x ${produit.libelle} (Réf: ${produit.code}) au prix de ${formatPrice(produit.prix_vente)}.`;
@@ -95,7 +109,7 @@ export default function ProductDetailPage() {
     try {
       const res = await fetch('/api/commandes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: techAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           ...codForm,
           ville_nom: selectedVilleObj?.libelle || codForm.ville_nom,
@@ -149,7 +163,7 @@ export default function ProductDetailPage() {
                 -{produit.discount_percent}%
               </span>
             )}
-            <ProductVisual article={produit} className="w-full aspect-[4/3]" />
+            <ProductVisual article={produit} className="w-full aspect-[4/3]" priority />
           </div>
           <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
             <div className="p-2.5 rounded-lg bg-[#F7F8FA] border border-[#EAECEF]">

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -139,6 +140,7 @@ CREATE TABLE IF NOT EXISTS articles (
   specs_json TEXT,
   prix_vente NUMERIC(12,2) NOT NULL,
   prix_ancien NUMERIC(12,2),
+  prix_technicien NUMERIC(12,2),
   prix_achat_ht NUMERIC(12,2),
   stock_reel INTEGER NOT NULL DEFAULT 0,
   famille_id INTEGER NOT NULL REFERENCES familles(id),
@@ -158,9 +160,25 @@ CREATE INDEX IF NOT EXISTS idx_articles_marque ON articles(marque_id);
 CREATE INDEX IF NOT EXISTS idx_articles_prix ON articles(prix_vente);
 CREATE INDEX IF NOT EXISTS idx_articles_active ON articles(is_active);
 
+CREATE TABLE IF NOT EXISTS techniciens (
+  id SERIAL PRIMARY KEY,
+  nom VARCHAR(120) NOT NULL,
+  boutique_nom VARCHAR(150),
+  telephone VARCHAR(40) NOT NULL UNIQUE,
+  ville VARCHAR(100),
+  adresse TEXT,
+  password_hash TEXT NOT NULL,
+  remise_defaut NUMERIC(5,2) NOT NULL DEFAULT 0,
+  access_token VARCHAR(64) UNIQUE,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  date_creation VARCHAR(40) NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS commandes (
   id SERIAL PRIMARY KEY,
   numero_commande VARCHAR(40) NOT NULL UNIQUE,
+  technicien_id INTEGER,
+  type_client VARCHAR(30) NOT NULL DEFAULT 'normal',
   client_nom VARCHAR(120) NOT NULL,
   client_telephone VARCHAR(40) NOT NULL,
   client_email VARCHAR(120),
@@ -175,6 +193,12 @@ CREATE TABLE IF NOT EXISTS commandes (
   total NUMERIC(12,2) NOT NULL,
   acompte_requis INTEGER NOT NULL DEFAULT 0,
   statut VARCHAR(40) NOT NULL DEFAULT 'En attente',
+  statut_paiement VARCHAR(40) NOT NULL DEFAULT 'Non payée',
+  montant_paye NUMERIC(12,2) NOT NULL DEFAULT 0,
+  date_paiement VARCHAR(40),
+  numero_facture VARCHAR(40),
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  archived_at VARCHAR(40),
   date_creation VARCHAR(40) NOT NULL
 );
 
@@ -235,6 +259,38 @@ CREATE TABLE IF NOT EXISTS blog_articles (
   temps_lecture VARCHAR(30) DEFAULT '4 min',
   date_publication VARCHAR(30) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS promo_flares (
+  id SERIAL PRIMARY KEY,
+  badge_fr VARCHAR(100) NOT NULL DEFAULT 'PROMO FLASH',
+  badge_ary VARCHAR(100),
+  titre_fr VARCHAR(200) NOT NULL,
+  titre_ary VARCHAR(200),
+  sous_titre_fr TEXT,
+  sous_titre_ary TEXT,
+  cta_fr VARCHAR(100) NOT NULL DEFAULT 'Profiter des promos',
+  cta_ary VARCHAR(100),
+  cta_link VARCHAR(255) NOT NULL DEFAULT '/boutique?promo=1',
+  image_url TEXT,
+  theme VARCHAR(40) NOT NULL DEFAULT 'crimson',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  ordre INTEGER NOT NULL DEFAULT 1,
+  date_creation VARCHAR(40) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS technicien_reclamations (
+  id SERIAL PRIMARY KEY,
+  technicien_id INTEGER NOT NULL,
+  commande_id INTEGER,
+  numero_commande VARCHAR(40),
+  type VARCHAR(40) NOT NULL DEFAULT 'retour',
+  sujet VARCHAR(200) NOT NULL,
+  message TEXT NOT NULL,
+  statut VARCHAR(40) NOT NULL DEFAULT 'En attente',
+  reponse_admin TEXT,
+  date_creation VARCHAR(40) NOT NULL
+);
 `;
 
 export const SQLITE_SCHEMA = POSTGRES_SCHEMA
@@ -245,19 +301,18 @@ export const SQLITE_SCHEMA = POSTGRES_SCHEMA
 export function getDefaultParams(storeName = 'BADRPHONE') {
   return [
     ['boutique_nom', storeName || 'BADRPHONE'],
-    ['slogan', 'Téléphones, Chargeurs Rapides & Accessoires High-Tech au Maroc'],
-    ['telephone', '+212 6 00 11 22 33'],
-    ['whatsapp', '212600112233'],
+    ['slogan', 'Téléphones, Accessoires & Réparation Mobile 24/7 — Hay El Mohamadi, Agadir'],
+    ['telephone', '+212 6 63 27 78 87'],
+    ['whatsapp', '212663277887'],
+    ['instagram', 'https://www.instagram.com/badrphonne'],
+    ['instagram_handle', '@badrphonne'],
     ['email_support', 'support@badrphone.ma'],
     ['email_b2b', 'b2b@badrphone.ma'],
     ['seuil_livraison_gratuite', '350'],
     ['seuil_acompte', '1000'],
     ['montant_acompte', '100'],
-    ['horaires', 'Lun - Sam : 09h30 - 20h30 | Assistance 7j/7'],
-    ['adresse_casa', 'Boulevard Zerktouni / Derb Ghallef, Casablanca'],
-    ['adresse_rabat', 'Avenue Fal Ould Oumeir, Agdal, Rabat'],
-    ['adresse_marrakech', 'Avenue Mohammed V, Guéliz, Marrakech'],
-    ['adresse_agadir', 'Quartier Talborjt, Agadir'],
+    ['horaires', 'Ouvert 7j/7 • Service & Réparation Mobile 24/7'],
+    ['adresse_agadir', 'Hay El Mohamadi, Agadir, Maroc'],
   ];
 }
 
@@ -338,11 +393,175 @@ export function getDefaultBlogPosts() {
   ];
 }
 
+export async function ensureTechnicienSchema() {
+  const techTableSql =
+    DB_MODE === 'postgres'
+      ? `CREATE TABLE IF NOT EXISTS techniciens (
+          id SERIAL PRIMARY KEY,
+          nom VARCHAR(120) NOT NULL,
+          boutique_nom VARCHAR(150),
+          telephone VARCHAR(40) NOT NULL UNIQUE,
+          ville VARCHAR(100),
+          adresse TEXT,
+          password_hash TEXT NOT NULL,
+          remise_defaut NUMERIC(5,2) NOT NULL DEFAULT 0,
+          access_token VARCHAR(64) UNIQUE,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          date_creation VARCHAR(40) NOT NULL
+        )`
+      : `CREATE TABLE IF NOT EXISTS techniciens (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          nom TEXT NOT NULL,
+          boutique_nom TEXT,
+          telephone TEXT NOT NULL UNIQUE,
+          ville TEXT,
+          adresse TEXT,
+          password_hash TEXT NOT NULL,
+          remise_defaut REAL NOT NULL DEFAULT 0,
+          access_token TEXT UNIQUE,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          date_creation TEXT NOT NULL
+        )`;
+  await executeSql(techTableSql);
+
+  const alterStatements = [
+    'ALTER TABLE articles ADD COLUMN prix_technicien REAL',
+    'ALTER TABLE techniciens ADD COLUMN access_token TEXT',
+    'ALTER TABLE commandes ADD COLUMN technicien_id INTEGER',
+    "ALTER TABLE commandes ADD COLUMN type_client TEXT NOT NULL DEFAULT 'normal'",
+    "ALTER TABLE commandes ADD COLUMN statut_paiement TEXT NOT NULL DEFAULT 'Non payée'",
+    'ALTER TABLE commandes ADD COLUMN montant_paye REAL NOT NULL DEFAULT 0',
+    'ALTER TABLE commandes ADD COLUMN date_paiement TEXT',
+    'ALTER TABLE commandes ADD COLUMN numero_facture TEXT',
+    'ALTER TABLE commandes ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE commandes ADD COLUMN archived_at TEXT',
+  ];
+
+  for (const stmt of alterStatements) {
+    try {
+      await executeSql(stmt);
+    } catch {
+      // Colonne déjà existante
+    }
+  }
+
+  // Backfill private access_token for any existing technicians without one
+  const missingTokens = await queryAll("SELECT id FROM techniciens WHERE access_token IS NULL OR access_token = ''");
+  for (const t of missingTokens) {
+    const tok = crypto.randomBytes(12).toString('hex');
+    await executeSql('UPDATE techniciens SET access_token = ? WHERE id = ?', [tok, t.id]);
+  }
+
+  // Auto-archive any already delivered orders
+  const nowStr = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  await executeSql(
+    "UPDATE commandes SET is_archived = 1, archived_at = COALESCE(archived_at, ?) WHERE statut = 'Livrée' AND COALESCE(is_archived, 0) = 0",
+    [nowStr]
+  );
+
+  // Table des bannières Promo Flares contrôlables par l'admin
+  const flareTableSql =
+    DB_MODE === 'postgres'
+      ? `CREATE TABLE IF NOT EXISTS promo_flares (
+          id SERIAL PRIMARY KEY,
+          badge_fr VARCHAR(100) NOT NULL DEFAULT 'PROMO FLASH',
+          badge_ary VARCHAR(100),
+          titre_fr VARCHAR(200) NOT NULL,
+          titre_ary VARCHAR(200),
+          sous_titre_fr TEXT,
+          sous_titre_ary TEXT,
+          cta_fr VARCHAR(100) NOT NULL DEFAULT 'Profiter des promos',
+          cta_ary VARCHAR(100),
+          cta_link VARCHAR(255) NOT NULL DEFAULT '/boutique?promo=1',
+          image_url TEXT,
+          theme VARCHAR(40) NOT NULL DEFAULT 'crimson',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          is_default INTEGER NOT NULL DEFAULT 0,
+          ordre INTEGER NOT NULL DEFAULT 1,
+          date_creation VARCHAR(40) NOT NULL
+        )`
+      : `CREATE TABLE IF NOT EXISTS promo_flares (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          badge_fr TEXT NOT NULL DEFAULT 'PROMO FLASH',
+          badge_ary TEXT,
+          titre_fr TEXT NOT NULL,
+          titre_ary TEXT,
+          sous_titre_fr TEXT,
+          sous_titre_ary TEXT,
+          cta_fr TEXT NOT NULL DEFAULT 'Profiter des promos',
+          cta_ary TEXT,
+          cta_link TEXT NOT NULL DEFAULT '/boutique?promo=1',
+          image_url TEXT,
+          theme TEXT NOT NULL DEFAULT 'crimson',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          is_default INTEGER NOT NULL DEFAULT 0,
+          ordre INTEGER NOT NULL DEFAULT 1,
+          date_creation TEXT NOT NULL
+        )`;
+  await executeSql(flareTableSql);
+
+  const flareCountRow = await queryOne('SELECT COUNT(*) AS cnt FROM promo_flares');
+  if (Number(flareCountRow?.cnt || 0) === 0) {
+    await executeSql(
+      `INSERT INTO promo_flares (
+        badge_fr, badge_ary, titre_fr, titre_ary, sous_titre_fr, sous_titre_ary,
+        cta_fr, cta_ary, cta_link, image_url, theme, is_active, is_default, ordre, date_creation
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        'PROMO FLASH',
+        'برومو فلاش',
+        'Promotions Flash sur vos Accessoires',
+        'تخفيضات فلاش على الأكسسوارات والهواتف',
+        'Profitez de nos prix réduits en stock limité — livraison rapide 24h–72h partout au Maroc.',
+        'استافد من أثمنة هابطة فالمخزون المحدود — التوصيل السريع فـ 24 تا 72 ساعة لجميع مدن المغرب.',
+        'Profiter des promos',
+        'استافد من التخفيضات',
+        '/boutique?promo=1',
+        '',
+        'crimson',
+        1,
+        1,
+        1,
+        nowStr,
+      ]
+    );
+  }
+
+  const reclTableSql =
+    DB_MODE === 'postgres'
+      ? `CREATE TABLE IF NOT EXISTS technicien_reclamations (
+          id SERIAL PRIMARY KEY,
+          technicien_id INTEGER NOT NULL,
+          commande_id INTEGER,
+          numero_commande VARCHAR(40),
+          type VARCHAR(40) NOT NULL DEFAULT 'retour',
+          sujet VARCHAR(200) NOT NULL,
+          message TEXT NOT NULL,
+          statut VARCHAR(40) NOT NULL DEFAULT 'En attente',
+          reponse_admin TEXT,
+          date_creation VARCHAR(40) NOT NULL
+        )`
+      : `CREATE TABLE IF NOT EXISTS technicien_reclamations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          technicien_id INTEGER NOT NULL,
+          commande_id INTEGER,
+          numero_commande TEXT,
+          type TEXT NOT NULL DEFAULT 'retour',
+          sujet TEXT NOT NULL,
+          message TEXT NOT NULL,
+          statut TEXT NOT NULL DEFAULT 'En attente',
+          reponse_admin TEXT,
+          date_creation TEXT NOT NULL
+        )`;
+  await executeSql(reclTableSql);
+}
+
 export async function ensureDatabaseSeeded() {
   try {
     const fastRow = await queryOne('SELECT COUNT(*) AS cnt FROM articles');
     const fastCount = Number(fastRow?.cnt || 0);
     if (fastCount > 0) {
+      await ensureTechnicienSchema();
       return { mode: DB_MODE, articles: fastCount, seededNow: false };
     }
   } catch {
@@ -350,6 +569,7 @@ export async function ensureDatabaseSeeded() {
   }
   const schema = DB_MODE === 'postgres' ? POSTGRES_SCHEMA : SQLITE_SCHEMA;
   await execScript(schema);
+  await ensureTechnicienSchema();
 
   const countRow = await queryOne('SELECT COUNT(*) AS cnt FROM articles');
   const existingCount = Number(countRow?.cnt || 0);

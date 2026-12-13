@@ -120,3 +120,28 @@ h1, h2, h3, h4, .font-display {
 .mobile-secondary [class*='lg:col-span-'] {
   grid-column: auto;
 }
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #bp-print-document,
+  #bp-print-document * {
+    visibility: visible !important;
+  }
+  #bp-print-document {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

@@ -16,6 +16,7 @@ import {
   MessageCircle,
   MapPin,
   PhoneCall,
+  Instagram,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getCatLabel, getUnivTitle } from '../i18n/darija';
@@ -34,6 +35,9 @@ export default function MobileShell({ children }) {
     setLang,
     t,
     formatPrice,
+    technicien,
+    techToken,
+    techAuthHeaders,
   } = useStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -60,7 +64,7 @@ export default function MobileShell({ children }) {
       return;
     }
     const timer = setTimeout(() => {
-      fetch(`/api/articles/autocomplete?q=${encodeURIComponent(term)}`)
+      fetch(`/api/articles/autocomplete?q=${encodeURIComponent(term)}`, { headers: techAuthHeaders() })
         .then((r) => (r.ok ? r.json() : { items: [] }))
         .then((d) => {
           setSuggestions((d.items || []).slice(0, 6));
@@ -69,7 +73,7 @@ export default function MobileShell({ children }) {
         .catch(() => {});
     }, 220);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, techToken]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -78,8 +82,10 @@ export default function MobileShell({ children }) {
   };
 
   const isProductRoute = pathname.startsWith('/produit') || pathname.startsWith('/article');
-  const phoneClean = (parametres.telephone || '+212600112233').replace(/\s+/g, '');
-  const waNum = (parametres.whatsapp || '212600112233').replace(/\D/g, '');
+  const phoneClean = (parametres.telephone || '+212663277887').replace(/\s+/g, '');
+  const waNum = (parametres.whatsapp || '212702911187').replace(/\D/g, '');
+  const igUrl = parametres.instagram || 'https://www.instagram.com/badrphonne';
+  const igHandle = parametres.instagram_handle || '@badrphonne';
 
   const dockCls = (active) =>
     `flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold rounded-full transition-colors ${
@@ -212,8 +218,12 @@ export default function MobileShell({ children }) {
                     className="w-full px-3 py-2.5 flex items-center gap-2.5 border-b border-[#F1F5F9] hover:bg-[#F8FAFC] text-start cursor-pointer"
                   >
                     <img
-                      src={item.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
+                      src={item.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp'}
                       alt={item.libelle}
+                      width={40}
+                      height={40}
+                      loading="lazy"
+                      decoding="async"
                       className="w-10 h-10 rounded-lg object-cover bg-[#ECEFF3] shrink-0"
                     />
                     <div className="flex-1 min-w-0">
@@ -248,28 +258,58 @@ export default function MobileShell({ children }) {
             <BrandLogo dark />
             <p className="text-xs text-slate-400 leading-relaxed">
               {t(
-                'Boutique BADRPHONE Maroc — Smartphones, chargeurs rapides GaN, audio & accessoires certifiés. Paiement à la livraison.',
-                'متجر BADRPHONE المغرب — هواتف، شارجورات سريعين، صوتيات وأكسسوارات أصلية. الخلاص عند الاستلام.'
+                "BADRPHONE (L'm3aLm) — Hay El Mohamadi, Agadir. Smartphones, accessoires & atelier de réparation (Lun – Dim : 10h00 – 23h00).",
+                'متجر BADRPHONE (المعلم) — الحي المحمدي، أكادير. هواتف، أكسسوارات وإصلاح الهواتف (الإثنين – الأحد : 10:00 – 23:00).'
               )}
             </p>
           </div>
 
-          {/* Grille 2x2 des boutiques */}
-          <div className="grid grid-cols-2 gap-2.5">
-            {[
-              { name: 'Casablanca Store', addr: parametres.adresse_casa || 'Derb Ghallef, Casablanca' },
-              { name: 'Rabat Store', addr: parametres.adresse_rabat || 'Agdal, Rabat' },
-              { name: 'Marrakech Store', addr: parametres.adresse_marrakech || 'Guéliz, Marrakech' },
-              { name: t('Agadir & Online', 'أكادير وأونلاين'), addr: parametres.adresse_agadir || 'Talborjt, Agadir • 24/7' },
-            ].map((st, idx) => (
-              <div key={idx} className="rounded-xl bg-white/5 border border-white/10 p-2.5">
-                <div className="text-[11px] font-extrabold text-white flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-[#22D3EE] shrink-0" />
-                  <span className="truncate">{st.name}</span>
-                </div>
-                <p className="text-[10px] text-slate-400 mt-1 line-clamp-2">{st.addr}</p>
+          {/* Boutique officielle & Réseaux sociaux */}
+          <div className="space-y-2.5">
+            <Link to="/notre-location" className="block rounded-xl bg-white/5 border border-white/10 hover:border-[#22D3EE]/50 p-3 transition-colors">
+              <div className="text-xs font-extrabold text-white flex items-center justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" />
+                  <span>{t('Boutique BADRPHONE Agadir', 'متجر BADRPHONE أكادير')}</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#22D3EE]">
+                  {t('Carte & Vidéo →', 'الخريطة والفيديو ←')}
+                </span>
               </div>
-            ))}
+              <p className="text-[11px] text-slate-300 mt-1">
+                {parametres.adresse_agadir || 'Hay El Mohamadi, Agadir, Maroc'}
+              </p>
+              <p className="text-[10px] text-[#38BDF8] font-semibold mt-0.5">
+                {t('Du lundi au dimanche : 10h00 – 23h00', 'من الإثنين للأحد : من 10:00 صباحاً حتى 23:00 ليلاً')}
+              </p>
+            </Link>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <a
+                href={`https://wa.me/${waNum}`}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl bg-[#25D366]/15 border border-[#25D366]/40 p-2.5 flex items-center gap-2 text-white"
+              >
+                <MessageCircle className="w-4 h-4 text-[#4ADE80] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold text-[#4ADE80]">WhatsApp</div>
+                  <div className="text-[11px] font-extrabold truncate" dir="ltr">06 63 27 78 87</div>
+                </div>
+              </a>
+              <a
+                href={igUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl bg-gradient-to-r from-[#833AB4]/40 via-[#E1306C]/40 to-[#F77737]/40 border border-[#F472B6]/40 p-2.5 flex items-center gap-2 text-white"
+              >
+                <Instagram className="w-4 h-4 text-[#F9A8D4] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold text-[#F9A8D4]">Instagram</div>
+                  <div className="text-[11px] font-extrabold truncate" dir="ltr">{igHandle}</div>
+                </div>
+              </a>
+            </div>
           </div>
 
           {/* 3 Accordéons Footer */}
@@ -300,8 +340,8 @@ export default function MobileShell({ children }) {
                   ['/boutique', t('Boutique', 'المتجر')],
                   ['/packs-offres', t('Packs & Offres', 'الباقات والعروض')],
                   ['/nos-marques', t('Nos marques', 'الماركات ديالنا')],
-                  ['/b2b', t('B2B & Coopération', 'البيع بالجملة B2B')],
-                  ['/blog', t('Blog & Guides', 'المدونة')],
+                  ...(parametres.activer_b2b === '1' ? [['/b2b', t('B2B & Coopération', 'البيع بالجملة B2B')]] : []),
+                  ['/notre-location', t('Notre Location', 'الموقع ديالنا')],
                   ['/contact', t('Contact & SAV', 'تواصل معانا')],
                 ],
               },
@@ -334,7 +374,7 @@ export default function MobileShell({ children }) {
           <div className="flex items-center justify-between text-[11px] text-slate-400">
             <a href={`tel:${phoneClean}`} className="inline-flex items-center gap-1.5 font-bold text-white" dir="ltr">
               <PhoneCall className="w-3.5 h-3.5 text-[#10B981]" />
-              {parametres.telephone || '+212 6 00 11 22 33'}
+              {parametres.telephone || '+212 6 63 27 78 87'}
             </a>
             <span>© {new Date().getFullYear()} BADRPHONE</span>
           </div>
@@ -462,8 +502,12 @@ export default function MobileShell({ children }) {
                                       className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[#F7F8FA]"
                                     >
                                       <img
-                                        src={c.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
-                                        alt=""
+                                        src={c.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp'}
+                                        alt={getCatLabel(c, c.libelle, lang)}
+                                        width={28}
+                                        height={28}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="w-7 h-7 rounded-md object-cover bg-[#ECEFF3] shrink-0"
                                       />
                                       <span className="flex-1 text-xs font-semibold text-[#334155] truncate">
@@ -491,13 +535,13 @@ export default function MobileShell({ children }) {
                           ['/categories', t(`Catégories (${familles.length})`, `الأصناف (${familles.length})`)],
                           ['/nos-marques', t('Nos marques', 'الماركات ديالنا')],
                           ['/services', t('Services BADRPHONE', 'خدمات BADRPHONE')],
-                          ['/blog', t('Blog', 'المدونة')],
-                          ['/b2b', t('B2B & Coopération', 'البيع بالجملة B2B')],
+                          ...(parametres.activer_b2b === '1' ? [['/b2b', t('B2B & Coopération', 'البيع بالجملة B2B')]] : []),
+                          ['/notre-location', t('Notre Location', 'الموقع ديالنا')],
                           ['/suivi-commande', t('Suivi de commande', 'تبع الطلبية')],
                           ['/favoris', t('Mes favoris', 'المفضلة ديالي')],
                           ['/mon-compte', t('Mon compte', 'حسابي')],
+                          ...(technicien ? [['/espace-technicien', t('Espace Pro ✓', 'حساب التقني ✓')]] : []),
                           ['/contact', t('Contact & Magasins', 'تواصل معانا')],
-                          ['/admin', t('Administration', 'الإدارة')],
                         ].map(([to, lbl]) => (
                           <Link
                             key={to}
@@ -541,8 +585,21 @@ export default function MobileShell({ children }) {
                         >
                           <MessageCircle className="w-5 h-5 text-[#10B981] shrink-0" />
                           <div className="min-w-0">
-                            <div className="text-xs font-extrabold">{t('Support WhatsApp 7j/7', 'دعم واتساب 7/7')}</div>
-                            <div className="text-[11px] font-mono" dir="ltr">{parametres.telephone || '+212 6 00 11 22 33'}</div>
+                            <div className="text-xs font-extrabold">{t('Support WhatsApp • 10h00–23h00', 'دعم واتساب • 10:00–23:00')}</div>
+                            <div className="text-[11px] font-mono" dir="ltr">{parametres.telephone || '+212 6 63 27 78 87'}</div>
+                          </div>
+                        </a>
+
+                        <a
+                          href={igUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2.5 p-3 rounded-xl bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white"
+                        >
+                          <Instagram className="w-5 h-5 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold">{t('Suivez-nous sur Instagram', 'تابعونا على إنستغرام')}</div>
+                            <div className="text-[11px] font-bold" dir="ltr">{igHandle}</div>
                           </div>
                         </a>
                       </div>

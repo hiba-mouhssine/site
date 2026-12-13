@@ -8,10 +8,14 @@ import {
   Banknote,
   ShieldCheck,
   Headphones,
+  Flame,
+  Sparkles,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getCatLabel, getBlogPostData } from '../i18n/darija';
+import { getCatLabel } from '../i18n/darija';
 import ProductCard from '../components/ProductCard';
+import BrandMark, { sortBrandsForShowcase } from '../components/BrandMark';
+import { getFlareTheme } from '../utils/flareThemes';
 
 const HERO_SLIDES = [
   {
@@ -24,7 +28,7 @@ const HERO_SLIDES = [
     ctaFr: 'Découvrir la boutique',
     ctaAry: 'كتاشف المتجر',
     ctaLink: '/boutique',
-    image: '/images-articles/adaptateur_chargeur_rapide_67w.png',
+    image: '/images-articles/adaptateur_chargeur_rapide_67w.webp',
     bg: 'from-[#EFF6FF] to-[#E0F2FE]',
   },
   {
@@ -36,7 +40,7 @@ const HERO_SLIDES = [
     ctaFr: 'Voir les Power Banks',
     ctaAry: 'شوف الباور بانك',
     ctaLink: '/boutique?univers=chargeurs-energie',
-    image: '/images-articles/batterie_externe_30000mah.png',
+    image: '/images-articles/batterie_externe_30000mah.webp',
     bg: 'from-[#ECFEFF] to-[#DBEAFE]',
   },
   {
@@ -48,7 +52,7 @@ const HERO_SLIDES = [
     ctaFr: 'Explorer l’audio & montres',
     ctaAry: 'شوف الصوتيات والمكانات',
     ctaLink: '/boutique?univers=audio-kits-son',
-    image: '/images-articles/montre_connectee_amoled.png',
+    image: '/images-articles/montre_connectee_amoled.webp',
     bg: 'from-[#F0F9FF] to-[#E0E7FF]',
   },
 ];
@@ -56,24 +60,57 @@ const HERO_SLIDES = [
 const FEATURED_CAT_IDS = [65, 69, 58, 62, 76, 81, 91, 72];
 
 export default function HomePage() {
-  const { familles, marques, lang, t } = useStore();
+  const { familles, marques, lang, t, techToken, techAuthHeaders } = useStore();
   const [homeData, setHomeData] = useState(null);
   const [slideIdx, setSlideIdx] = useState(0);
   const [activeTab, setActiveTab] = useState('nouveautes');
 
   useEffect(() => {
-    fetch('/api/home')
+    fetch('/api/home', { headers: techAuthHeaders() })
       .then((r) => r.json())
       .then((data) => setHomeData(data))
       .catch(console.error);
-  }, []);
+  }, [techToken]);
+
+  const { slides, hasFlareSlides } = useMemo(() => {
+    const promos = homeData?.promos || [];
+    const flares = homeData?.promoFlares || [];
+    if (promos.length > 0 && flares.length > 0) {
+      const maxDiscount = promos.reduce((m, p) => Math.max(m, Number(p.discount_percent || 0)), 0);
+      const promoCount = promos.length;
+      const fallbackImg = promos[0]?.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp';
+      const flareSlides = flares.map((f) => ({
+        isFlare: true,
+        id: f.id,
+        theme: f.theme || 'crimson',
+        tagFr: f.badge_fr || 'PROMO FLASH',
+        tagAry: f.badge_ary || 'برومو فلاش',
+        titleFr: f.titre_fr,
+        titleAry: f.titre_ary || f.titre_fr,
+        subtitleFr: f.sous_titre_fr || '',
+        subtitleAry: f.sous_titre_ary || f.sous_titre_fr || '',
+        ctaFr: f.cta_fr || 'Profiter des promos',
+        ctaAry: f.cta_ary || 'استافد من التخفيضات',
+        ctaLink: f.cta_link || '/boutique?promo=1',
+        image: f.image_url || fallbackImg,
+        maxDiscount,
+        promoCount,
+      }));
+      return { slides: [...flareSlides, ...HERO_SLIDES], hasFlareSlides: true };
+    }
+    return { slides: HERO_SLIDES, hasFlareSlides: false };
+  }, [homeData]);
+
+  useEffect(() => {
+    setSlideIdx(0);
+  }, [hasFlareSlides]);
 
   useEffect(() => {
     const id = setInterval(() => {
-      setSlideIdx((s) => (s + 1) % HERO_SLIDES.length);
+      setSlideIdx((s) => (s + 1) % slides.length);
     }, 6000);
     return () => clearInterval(id);
-  }, []);
+  }, [slides.length]);
 
   const topCategories = useMemo(() => {
     const byId = new Map(familles.map((f) => [f.id, f]));
@@ -98,12 +135,15 @@ export default function HomePage() {
     return chosen.slice(0, 8);
   }, [familles]);
 
-  const currentSlide = HERO_SLIDES[slideIdx];
+  const currentSlide = slides[slideIdx % slides.length] || slides[0];
+  const activeFlareTheme = currentSlide?.isFlare ? getFlareTheme(currentSlide.theme) : null;
   const tabProducts =
     activeTab === 'nouveautes'
       ? homeData?.nouveautes || []
       : activeTab === 'bestsellers'
       ? homeData?.bestsellers || []
+      : homeData?.promos?.length
+      ? homeData.promos
       : homeData?.packs || [];
 
   return (
@@ -112,50 +152,107 @@ export default function HomePage() {
       <section className="bp-container pt-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-8 relative rounded-2xl overflow-hidden border border-[#EAECEF] bg-white min-h-[340px] sm:min-h-[380px] grid grid-cols-1 md:grid-cols-12">
-            <div className={`md:col-span-6 p-7 sm:p-10 flex flex-col justify-center bg-gradient-to-br ${currentSlide.bg}`}>
-              <span className="inline-block w-fit px-3 py-1 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] text-[11px] font-bold tracking-wider uppercase mb-3">
-                {t(currentSlide.tagFr, currentSlide.tagAry)}
-              </span>
-              <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#0F172A] leading-tight">
-                {t(currentSlide.titleFr, currentSlide.titleAry)}
-              </h1>
-              <p className="text-sm text-[#475569] mt-3 leading-relaxed">
-                {t(currentSlide.subtitleFr, currentSlide.subtitleAry)}
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link
-                  to={currentSlide.ctaLink}
-                  className="px-6 py-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-sm inline-flex items-center gap-2 transition-colors"
-                >
-                  {t(currentSlide.ctaFr, currentSlide.ctaAry)}
-                  <ArrowRight className="w-4 h-4 rtl-flip" />
-                </Link>
-                <Link
-                  to="/categories"
-                  className="px-5 py-3 rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] font-semibold text-sm transition-colors"
-                >
-                  {t('Catégories', 'الأصناف')}
-                </Link>
+            {currentSlide.isFlare && activeFlareTheme ? (
+              <div className={`md:col-span-6 p-7 sm:p-10 flex flex-col justify-center bg-gradient-to-br ${activeFlareTheme.heroBg} text-white relative overflow-hidden`}>
+                <div className="pointer-events-none absolute -top-16 -end-16 w-48 h-48 rounded-full bg-white/15 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-16 -start-12 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
+
+                <div className="relative z-10 flex flex-wrap items-center gap-2 mb-3">
+                  <span className={`inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider uppercase ${activeFlareTheme.badgeBg}`}>
+                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>{t(currentSlide.tagFr, currentSlide.tagAry)}</span>
+                  </span>
+                  {currentSlide.maxDiscount > 0 && (
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black tracking-wide uppercase shadow-sm ${activeFlareTheme.accentPill}`} dir="ltr">
+                      <Sparkles className="w-3 h-3" />
+                      <span>{t(`JUSQU'À -${currentSlide.maxDiscount}%`, `حتى لـ -${currentSlide.maxDiscount}%`)}</span>
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="relative z-10 font-display font-extrabold text-2xl sm:text-4xl text-white leading-tight">
+                  {t(currentSlide.titleFr, currentSlide.titleAry)}
+                </h1>
+                <p className="relative z-10 text-sm text-white/90 mt-3 leading-relaxed">
+                  {t(currentSlide.subtitleFr, currentSlide.subtitleAry)}
+                </p>
+                <div className="relative z-10 mt-6 flex flex-wrap gap-3">
+                  <Link
+                    to={currentSlide.ctaLink}
+                    className={`px-6 py-3 rounded-lg font-extrabold text-sm inline-flex items-center gap-2 shadow-sm transition-colors ${activeFlareTheme.ctaClass}`}
+                  >
+                    {t(currentSlide.ctaFr, currentSlide.ctaAry)}
+                    <ArrowRight className="w-4 h-4 rtl-flip" />
+                  </Link>
+                  <Link
+                    to="/boutique?promo=1"
+                    className="px-4 py-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/30 text-white font-semibold text-sm transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <Flame className="w-4 h-4" />
+                    <span>{t(`${currentSlide.promoCount} offres`, `${currentSlide.promoCount} عرض`)}</span>
+                  </Link>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className={`md:col-span-6 p-7 sm:p-10 flex flex-col justify-center bg-gradient-to-br ${currentSlide.bg}`}>
+                <span className="inline-block w-fit px-3 py-1 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] text-[11px] font-bold tracking-wider uppercase mb-3">
+                  {t(currentSlide.tagFr, currentSlide.tagAry)}
+                </span>
+                <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#0F172A] leading-tight">
+                  {t(currentSlide.titleFr, currentSlide.titleAry)}
+                </h1>
+                <p className="text-sm text-[#475569] mt-3 leading-relaxed">
+                  {t(currentSlide.subtitleFr, currentSlide.subtitleAry)}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link
+                    to={currentSlide.ctaLink}
+                    className="px-6 py-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-sm inline-flex items-center gap-2 transition-colors"
+                  >
+                    {t(currentSlide.ctaFr, currentSlide.ctaAry)}
+                    <ArrowRight className="w-4 h-4 rtl-flip" />
+                  </Link>
+                  <Link
+                    to="/categories"
+                    className="px-5 py-3 rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] font-semibold text-sm transition-colors"
+                  >
+                    {t('Catégories', 'الأصناف')}
+                  </Link>
+                </div>
+              </div>
+            )}
 
             <div className="hidden md:block md:col-span-6 relative h-full min-h-[340px] bg-[#ECEFF3] overflow-hidden">
               <img
                 src={currentSlide.image}
                 alt={t(currentSlide.titleFr, currentSlide.titleAry)}
+                width={640}
+                height={480}
+                fetchPriority="high"
+                decoding="async"
                 className="w-full h-full object-cover object-center transition-all duration-500 block"
               />
+              {currentSlide.isFlare && activeFlareTheme && currentSlide.maxDiscount > 0 && (
+                <div
+                  className={`absolute top-4 end-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black shadow-lg ${activeFlareTheme.accentPill}`}
+                  dir="ltr"
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  <span>-{currentSlide.maxDiscount}%</span>
+                </div>
+              )}
             </div>
 
             <button
-              onClick={() => setSlideIdx((s) => (s - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
+              onClick={() => setSlideIdx((s) => (s - 1 + slides.length) % slides.length)}
               className="absolute start-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white shadow text-[#0F172A] flex items-center justify-center cursor-pointer z-20"
               aria-label="Précédent"
             >
               <ChevronLeft className="w-4 h-4 rtl-flip" />
             </button>
             <button
-              onClick={() => setSlideIdx((s) => (s + 1) % HERO_SLIDES.length)}
+              onClick={() => setSlideIdx((s) => (s + 1) % slides.length)}
               className="absolute end-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white shadow text-[#0F172A] flex items-center justify-center cursor-pointer z-20"
               aria-label="Suivant"
             >
@@ -163,12 +260,17 @@ export default function HomePage() {
             </button>
 
             <div className="absolute bottom-3 start-8 flex gap-2 z-20">
-              {HERO_SLIDES.map((_, i) => (
+              {slides.map((s, i) => (
                 <button
-                  key={i}
+                  key={s.id || i}
                   onClick={() => setSlideIdx(i)}
+                  aria-label={`Slide ${i + 1}`}
                   className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    i === slideIdx ? 'w-7 bg-[#1D4ED8]' : 'w-2 bg-[#94A3B8]/50'
+                    i === slideIdx % slides.length
+                      ? `w-7 ${currentSlide.isFlare && activeFlareTheme ? activeFlareTheme.dotActive : 'bg-[#1D4ED8]'}`
+                      : currentSlide.isFlare
+                      ? 'w-2 bg-white/40'
+                      : 'w-2 bg-[#94A3B8]/50'
                   }`}
                 />
               ))}
@@ -193,8 +295,12 @@ export default function HomePage() {
               </div>
               <div className="col-span-6 bg-[#ECEFF3] overflow-hidden min-h-[150px]">
                 <img
-                  src="/images-articles/casque_audio_bluetooth.png"
-                  alt="Casque audio Bluetooth"
+                  src="/images-articles/casque_audio_bluetooth.webp"
+                  alt="Casque audio Bluetooth BADRPHONE"
+                  width={360}
+                  height={270}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 block"
                 />
               </div>
@@ -217,8 +323,12 @@ export default function HomePage() {
               </div>
               <div className="col-span-6 bg-[#ECEFF3] overflow-hidden min-h-[150px]">
                 <img
-                  src="/images-articles/souris_gamer_rgb.png"
-                  alt="Souris gamer RGB"
+                  src="/images-articles/souris_gamer_rgb.webp"
+                  alt="Souris gamer RGB BADRPHONE"
+                  width={360}
+                  height={270}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 block"
                 />
               </div>
@@ -267,8 +377,8 @@ export default function HomePage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
           {topCategories.map((cat) => {
-            const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
-            const isWhiteV2 = imgSrc.includes('images-articles-v2');
+            const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp';
+            const isWhiteV2 = imgSrc.includes('images-articles-v2') || imgSrc.includes('images-services');
             return (
               <Link
                 key={cat.id}
@@ -279,10 +389,13 @@ export default function HomePage() {
                   <img
                     src={imgSrc}
                     alt={getCatLabel(cat, cat.libelle, lang)}
+                    width={240}
+                    height={180}
                     className={`w-full h-full object-center group-hover:scale-110 transition-transform duration-500 block ${
                       isWhiteV2 ? 'object-contain p-1' : 'object-cover scale-[1.04]'
                     }`}
                     loading="lazy"
+                    decoding="async"
                   />
                 </div>
                 <div className="p-3 text-center flex-1 flex flex-col justify-center">
@@ -356,8 +469,12 @@ export default function HomePage() {
             </div>
             <div className="col-span-5 bg-[#ECEFF3] overflow-hidden min-h-[160px]">
               <img
-                src="/images-articles/cable_usb_c_tresse.png"
-                alt="Câble USB-C tressé"
+                src="/images-articles/cable_usb_c_tresse.webp"
+                alt="Câble USB-C tressé haute résistance"
+                width={400}
+                height={280}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 block"
               />
             </div>
@@ -383,39 +500,71 @@ export default function HomePage() {
             </div>
             <div className="col-span-5 bg-[#ECEFF3] overflow-hidden min-h-[160px]">
               <img
-                src="/images-articles/ecouteurs_sans_fil_bluetooth.png"
-                alt="Écouteurs sans fil"
+                src="/images-articles/ecouteurs_sans_fil_bluetooth.webp"
+                alt="Écouteurs sans fil Bluetooth"
+                width={400}
+                height={280}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 block"
               />
             </div>
           </Link>
         </div>
 
-        {homeData?.packs?.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#0F172A]">
-                  {t('Packs & Offres', 'الباقات والعروض')}
-                </h2>
-                <p className="text-xs sm:text-sm text-[#64748B]">
-                  {t('Nos offres groupées à prix avantageux', 'عروض مجمعة بأتمنة همزة')}
-                </p>
+        {homeData?.promos?.length > 0 && (() => {
+          const maxDiscount = Math.max(...homeData.promos.map((p) => Number(p.discount_percent || 0)));
+          return (
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B132B] via-[#4C0519] to-[#9F1239] p-5 sm:p-7 border border-rose-500/30 shadow-xl space-y-5">
+              <div className="absolute -top-16 -end-16 w-56 h-56 rounded-full bg-rose-500/20 blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-16 -start-16 w-56 h-56 rounded-full bg-amber-400/15 blur-3xl pointer-events-none" />
+
+              <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E11D48] text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
+                      <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
+                      <Flame className="w-3.5 h-3.5 text-amber-200" />
+                      <span>{t('PROMO FLASH', 'عروض حصرية وتخفيضات')}</span>
+                    </span>
+                    {maxDiscount > 0 && (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-400 text-[#0B132B] text-[11px] font-extrabold shadow-sm" dir="ltr">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        {t(`JUSQU'À -${maxDiscount}%`, `تخفيض حتى لـ -${maxDiscount}%`)}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="font-display font-extrabold text-xl sm:text-2xl text-white">
+                    {t('Promotions & Offres Spéciales du Moment', 'همزات وتخفيضات BADRPHONE الحالية')}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-rose-100/90">
+                    {t(
+                      'Profitez de nos prix réduits en stock limité directement depuis la boutique.',
+                      'استافد من هاد الأتمنة المخفضة دابا قبل ما تسالي الكمية.'
+                    )}
+                  </p>
+                </div>
+
+                <Link
+                  to="/packs-offres"
+                  className="px-5 py-3 rounded-xl bg-white hover:bg-rose-50 text-[#9F1239] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shrink-0 shadow-md transition-colors"
+                >
+                  <span>{t('Voir toutes les promos', 'شوف جميع التخفيضات')}</span>
+                  <ArrowRight className="w-4 h-4 rtl-flip" />
+                </Link>
               </div>
-              <Link to="/packs-offres" className="text-sm font-bold text-[#1D4ED8] hover:underline">
-                {t('Tout voir →', 'شوف الكل ←')}
-              </Link>
+
+              <div className="relative grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                {homeData.promos.slice(0, 10).map((prod) => (
+                  <ProductCard key={prod.id} article={prod} />
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-              {homeData.packs.slice(0, 5).map((prod) => (
-                <ProductCard key={prod.id} article={prod} />
-              ))}
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </section>
 
-      {/* 6. NOS MARQUES & BLOG */}
+      {/* 6. NOS MARQUES */}
       <section className="bp-container space-y-8">
         <div className="bg-white rounded-2xl border border-[#EAECEF] p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
@@ -426,58 +575,22 @@ export default function HomePage() {
               {t('Toutes les marques →', 'جميع الماركات ←')}
             </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-3">
-            {marques.slice(0, 10).map((m) => (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {sortBrandsForShowcase(marques).slice(0, 10).map((m) => (
               <Link
                 key={m.id}
                 to={`/boutique?marque=${encodeURIComponent(m.slug)}`}
-                className="py-3 px-3 rounded-xl bg-[#F7F8FA] hover:bg-[#EFF6FF] border border-[#EAECEF] hover:border-[#1D4ED8]/40 text-center transition-colors"
+                className="p-3 rounded-xl bg-[#F7F8FA] hover:bg-[#EFF6FF] border border-[#EAECEF] hover:border-[#1D4ED8]/40 text-center transition-all flex flex-col items-center gap-1.5 group"
               >
-                <div className="font-display font-bold text-xs text-[#0F172A] truncate">{m.nom}</div>
-                <div className="text-[11px] text-[#64748B] mt-0.5">
+                <BrandMark slug={m.slug} name={m.nom} size="md" />
+                <div className="font-display font-bold text-xs text-[#0F172A] group-hover:text-[#1D4ED8] truncate w-full">{m.nom}</div>
+                <div className="text-[11px] text-[#64748B]">
                   {m.nb_articles} {t('produits', 'منتوج')}
                 </div>
               </Link>
             ))}
           </div>
         </div>
-
-        {homeData?.blogs?.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display font-extrabold text-xl text-[#0F172A]">
-                {t('Actualités & Guides du Blog', 'نصائح ومقالات المدونة')}
-              </h2>
-              <Link to="/blog" className="text-sm font-bold text-[#1D4ED8] hover:underline">
-                {t('Voir le blog →', 'شوف المدونة ←')}
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {homeData.blogs.slice(0, 4).map((rawPost) => {
-                const post = getBlogPostData(rawPost, lang);
-                return (
-                  <Link
-                    key={post.id}
-                    to={`/blog/${post.slug}`}
-                    className="bg-white rounded-xl border border-[#EAECEF] hover:border-[#1D4ED8]/40 hover:shadow-md p-5 flex flex-col justify-between transition-all"
-                  >
-                    <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
-                        {post.categorie}
-                      </span>
-                      <h3 className="font-display font-bold text-base text-[#0F172A] mt-2 line-clamp-2">{post.titre}</h3>
-                      <p className="text-xs text-[#64748B] mt-2 line-clamp-3 leading-relaxed">{post.resume}</p>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-xs text-[#64748B]">
-                      <span>{post.temps_lecture}</span>
-                      <span className="font-bold text-[#1D4ED8]">{t('Lire la suite →', 'قرا المزيد ←')}</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </section>
     </div>
   );

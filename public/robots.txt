@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /pro/
+Disallow: /espace-technicien
+Disallow: /api/
+Disallow: /panier
+Disallow: /commander
+Disallow: /mon-compte
+Disallow: /favoris
+Disallow: /comparer
+Disallow: /acces
+
+Sitemap: /sitemap.xml
+

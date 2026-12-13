@@ -25,6 +25,8 @@ import { useStore } from '../context/StoreContext';
 import { getCatLabel, getProductDesc, getSpecKeyLabel, getUnivTitle } from '../i18n/darija';
 import ProductVisual from '../components/ProductVisual';
 import MobileProductCard from './MobileProductCard';
+import { useProductSchema } from '../components/SeoHead';
+import OrderDocumentModal from '../components/OrderDocumentModal';
 
 export function MobileCategoriesPage() {
   const { familles, univers, lang, t, formatPrice } = useStore();
@@ -95,8 +97,8 @@ export function MobileCategoriesPage() {
 
       <div className="grid grid-cols-2 gap-2.5">
         {filtered.map((cat) => {
-          const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
-          const isWhiteV2 = imgSrc.includes('images-articles-v2');
+          const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp';
+          const isWhiteV2 = imgSrc.includes('images-articles-v2') || imgSrc.includes('images-services');
           return (
             <Link
               key={cat.id}
@@ -107,8 +109,11 @@ export function MobileCategoriesPage() {
                 <img
                   src={imgSrc}
                   alt={getCatLabel(cat, cat.libelle, lang)}
+                  width={240}
+                  height={150}
                   className={`w-full h-full object-center block ${isWhiteV2 ? 'object-contain p-1' : 'object-cover'}`}
                   loading="lazy"
+                  decoding="async"
                 />
               </div>
               <div className="p-2.5 flex-1 flex flex-col justify-between">
@@ -136,7 +141,7 @@ export function MobileCategoriesPage() {
 }
 
 export function MobileShopPage({ mode = 'shop' }) {
-  const { familles, marques, univers, lang, t } = useStore();
+  const { familles, marques, univers, lang, t, techToken, techAuthHeaders } = useStore();
   const { slug: categorieSlug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -190,14 +195,14 @@ export function MobileShopPage({ mode = 'shop' }) {
     params.set('page', String(page));
     params.set('limit', '20');
 
-    fetch(`/api/articles?${params.toString()}`)
+    fetch(`/api/articles?${params.toString()}`, { headers: techAuthHeaders() })
       .then((r) => r.json())
       .then((data) => {
         setProduits(data.items || []);
         setPagination(data.pagination || { total: 0, page: 1, totalPages: 1 });
       })
       .finally(() => setLoading(false));
-  }, [categorieParam, universParam, marqueParam, q, minPrice, maxPrice, inStock, sort, page, mode]);
+  }, [categorieParam, universParam, marqueParam, q, minPrice, maxPrice, inStock, sort, page, mode, techToken]);
 
   const updateFilter = (key, val) => {
     const next = new URLSearchParams(searchParams);
@@ -520,7 +525,7 @@ export function MobileShopPage({ mode = 'shop' }) {
 export function MobileProductPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { addToCart, toggleWishlist, wishlist, toggleCompare, compareList, parametres, regions, notify, lang, isDarija, t, formatPrice } = useStore();
+  const { addToCart, toggleWishlist, wishlist, toggleCompare, compareList, parametres, regions, notify, lang, isDarija, t, formatPrice, techToken, technicien, techAuthHeaders } = useStore();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -528,6 +533,7 @@ export function MobileProductPage() {
   const [openSection, setOpenSection] = useState('specs');
 
   const [villes, setVilles] = useState([]);
+  useProductSchema(data?.article);
   const [codForm, setCodForm] = useState({
     client_nom: '',
     client_telephone: '',
@@ -541,11 +547,23 @@ export function MobileProductPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/articles/${encodeURIComponent(slug)}`)
+    fetch(`/api/articles/${encodeURIComponent(slug)}`, { headers: techAuthHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => setData(res))
       .finally(() => setLoading(false));
-  }, [slug]);
+  }, [slug, techToken]);
+
+  useEffect(() => {
+    if (technicien) {
+      setCodForm((prev) => ({
+        ...prev,
+        client_nom: prev.client_nom || technicien.boutique_nom || technicien.nom || '',
+        client_telephone: prev.client_telephone || technicien.telephone || '',
+        ville_nom: prev.ville_nom || technicien.ville || 'Agadir',
+        adresse: prev.adresse || technicien.adresse || '',
+      }));
+    }
+  }, [technicien]);
 
   useEffect(() => {
     const url = codForm.region_id ? `/api/villes?region_id=${codForm.region_id}` : '/api/villes';
@@ -582,7 +600,7 @@ export function MobileProductPage() {
   const shippingExpress = subtotalExpress >= freeThreshold ? 0 : selectedVilleObj ? selectedVilleObj.tarif_livraison : 35;
   const totalExpress = subtotalExpress + shippingExpress;
 
-  const waNum = (parametres.whatsapp || '212600112233').replace(/\D/g, '');
+  const waNum = (parametres.whatsapp || '212702911187').replace(/\D/g, '');
   const waText = isDarija
     ? `السلام عليكم BADRPHONE، بغيت نطلب : ${qty}x ${produit.libelle} (المرجع: ${produit.code}) بالتمن ${formatPrice(produit.prix_vente)}.`
     : `Bonjour BADRPHONE, je souhaite commander : ${qty}x ${produit.libelle} (Réf: ${produit.code}) au prix de ${formatPrice(produit.prix_vente)}.`;
@@ -594,7 +612,7 @@ export function MobileProductPage() {
     try {
       const res = await fetch('/api/commandes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: techAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           ...codForm,
           ville_nom: selectedVilleObj?.libelle || codForm.ville_nom,
@@ -649,6 +667,7 @@ export function MobileProductPage() {
           <button
             type="button"
             onClick={() => toggleWishlist(produit)}
+            aria-label={t('Ajouter aux favoris', 'زيد للمفضلة')}
             className={`w-8 h-8 rounded-full bg-white/95 shadow border border-[#EAECEF] flex items-center justify-center cursor-pointer ${
               inWishlist ? 'text-[#E11D48]' : 'text-[#475569]'
             }`}
@@ -658,6 +677,7 @@ export function MobileProductPage() {
           <button
             type="button"
             onClick={() => toggleCompare(produit)}
+            aria-label={t('Comparer ce produit', 'قارن هاد المنتوج')}
             className={`w-8 h-8 rounded-full bg-white/95 shadow border border-[#EAECEF] flex items-center justify-center cursor-pointer ${
               inCompare ? 'text-[#0284C7]' : 'text-[#475569]'
             }`}
@@ -665,7 +685,7 @@ export function MobileProductPage() {
             <GitCompareArrows className="w-4 h-4" />
           </button>
         </div>
-        <ProductVisual article={produit} className="w-full aspect-square" />
+        <ProductVisual article={produit} className="w-full aspect-square" priority />
       </div>
 
       {/* Infos principales */}
@@ -942,8 +962,12 @@ export function MobileProductPage() {
       {/* Barre Sticky Ajout Panier au-dessus du dock flottant */}
       <div className="fixed bottom-[66px] inset-x-2.5 mx-auto max-w-[396px] z-30 bg-white/95 backdrop-blur-md border border-[#DBEAFE] shadow-lg rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <img
-          src={produit.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png'}
-          alt=""
+          src={produit.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp'}
+          alt={produit.libelle}
+          width={36}
+          height={36}
+          loading="lazy"
+          decoding="async"
           className="w-9 h-9 rounded-lg object-cover bg-[#ECEFF3] shrink-0"
         />
         <div className="flex-1 min-w-0">
@@ -1062,8 +1086,9 @@ export function MobileCartPage() {
 }
 
 export function MobileCheckoutPage() {
-  const { cart, cartSummary, clearCart, regions, parametres, notify, t, formatPrice } = useStore();
+  const { cart, cartSummary, clearCart, regions, parametres, notify, t, formatPrice, technicien, techAuthHeaders } = useStore();
   const [villes, setVilles] = useState([]);
+  const [docModal, setDocModal] = useState(null);
   const [form, setForm] = useState({
     client_nom: '',
     client_telephone: '',
@@ -1075,6 +1100,17 @@ export function MobileCheckoutPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
+
+  useEffect(() => {
+    if (technicien) {
+      setForm((prev) => ({
+        ...prev,
+        client_nom: prev.client_nom || technicien.boutique_nom || technicien.nom || '',
+        client_telephone: prev.client_telephone || technicien.telephone || '',
+        adresse: prev.adresse || technicien.adresse || '',
+      }));
+    }
+  }, [technicien]);
 
   useEffect(() => {
     const url = form.region_id ? `/api/villes?region_id=${form.region_id}` : '/api/villes';
@@ -1095,7 +1131,7 @@ export function MobileCheckoutPage() {
     try {
       const res = await fetch('/api/commandes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: techAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           ...form,
           ville_nom: selectedVille?.libelle || '',
@@ -1160,7 +1196,21 @@ export function MobileCheckoutPage() {
             >
               {t('Suivre ma commande', 'تبع الطلبية ديالي')}
             </Link>
+            <button
+              type="button"
+              onClick={() => setDocModal({ order: { ...receipt.commande, lignes: receipt.lignes }, mode: 'facture' })}
+              className="w-full py-3 rounded-xl bg-[#1D4ED8] text-white font-extrabold text-xs cursor-pointer"
+            >
+              {t('Facture / Bon de commande', 'فاتورة / وصل طلب')}
+            </button>
           </div>
+          {docModal && (
+            <OrderDocumentModal
+              order={docModal.order}
+              initialMode={docModal.mode}
+              onClose={() => setDocModal(null)}
+            />
+          )}
         </div>
       </div>
     );

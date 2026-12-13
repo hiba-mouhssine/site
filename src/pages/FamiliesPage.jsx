@@ -67,8 +67,8 @@ export default function FamiliesPage() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
         {filtered.map((cat) => {
-          const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.png';
-          const isWhiteV2 = imgSrc.includes('images-articles-v2');
+          const imgSrc = cat.image_url || '/images-articles/adaptateur_chargeur_rapide_67w.webp';
+          const isWhiteV2 = imgSrc.includes('images-articles-v2') || imgSrc.includes('images-services');
           return (
             <Link
               key={cat.id}
@@ -79,10 +79,13 @@ export default function FamiliesPage() {
                 <img
                   src={imgSrc}
                   alt={getCatLabel(cat, cat.libelle, lang)}
+                  width={320}
+                  height={240}
                   className={`w-full h-full object-center group-hover:scale-110 transition-transform duration-500 block ${
                     isWhiteV2 ? 'object-contain p-1' : 'object-cover scale-[1.06]'
                   }`}
                   loading="lazy"
+                  decoding="async"
                 />
               </div>
               <div className="p-4 flex-1 flex flex-col justify-between">

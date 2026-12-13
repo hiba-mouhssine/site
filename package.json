@@ -6,6 +6,8 @@
   "description": "Boutique e-commerce Téléphones & Accessoires BADRPHONE (structure iboga.ma, palette Midnight Sapphire & Electric Cyan, PostgreSQL + SQLite)",
   "scripts": {
     "seed": "node --no-warnings scripts/import-backup.mjs",
+    "optimize:images": "node --no-warnings scripts/optimize-images.mjs",
+    "generate:sitemap": "node --no-warnings scripts/generate-sitemap.mjs",
     "dev": "node --no-warnings server/index.mjs",
     "dev:web": "node --no-warnings --watch-path=server server/index.mjs",
     "dev:mobile": "node --no-warnings --watch-path=server server/index.mjs --mobile",
@@ -26,8 +28,8 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.0.0",
     "vite": "^6.0.7"
   }
 }
-

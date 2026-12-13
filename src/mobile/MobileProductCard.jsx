@@ -15,14 +15,18 @@ export default function MobileProductCard({ article }) {
     <div className="group bg-white rounded-xl border border-[#EAECEF] shadow-2xs overflow-hidden flex flex-col relative min-w-0">
       {/* Zone image carrée 1:1 façon WoodMart Mobile */}
       <div className="relative w-full aspect-square bg-[#ECEFF3] overflow-hidden">
-        {article.discount_percent > 0 && (
+        {article.is_prix_technicien ? (
+          <span className="absolute top-2 start-2 z-10 px-1.5 py-0.5 rounded bg-[#059669] text-white text-[9.5px] font-extrabold leading-none">
+            {t('Prix Pro', 'ثمن التقني')}
+          </span>
+        ) : article.discount_percent > 0 ? (
           <span
             className="absolute top-2 start-2 z-10 px-1.5 py-0.5 rounded bg-[#E11D48] text-white text-[10px] font-extrabold leading-none"
             dir="ltr"
           >
             -{article.discount_percent}%
           </span>
-        )}
+        ) : null}
 
         <button
           type="button"

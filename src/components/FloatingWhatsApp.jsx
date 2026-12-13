@@ -5,7 +5,7 @@ import { useStore } from '../context/StoreContext';
 
 export function FloatingWhatsApp({ mobileMode = false }) {
   const { parametres, t, isDarija } = useStore();
-  const wa = (parametres.whatsapp || '212600112233').replace(/\D/g, '');
+  const wa = (parametres.whatsapp || '212702911187').replace(/\D/g, '');
   const text = isDarija
     ? 'السلام عليكم BADRPHONE، بغيت نسول على واحد المنتوج.'
     : 'Bonjour BADRPHONE, je souhaite un renseignement sur un produit.';

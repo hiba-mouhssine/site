@@ -35,13 +35,17 @@ export function StoreProvider({ children }) {
   const [bootstrap, setBootstrap] = useState({
     parametres: {
       boutique_nom: 'BADRPHONE',
-      telephone: '+212 6 00 11 22 33',
-      whatsapp: '212600112233',
+      telephone: '+212 6 63 27 78 87',
+      whatsapp: '212702911187',
+      instagram: 'https://www.instagram.com/badrphonne',
+      instagram_handle: '@badrphonne',
+      adresse_agadir: 'Hay El Mohamadi, Agadir, Maroc',
       email_support: 'support@badrphone.ma',
       email_b2b: 'b2b@badrphone.ma',
       seuil_livraison_gratuite: '350',
       seuil_acompte: '1000',
       montant_acompte: '100',
+      activer_b2b: '0',
     },
     univers: {},
     familles: [],
@@ -56,6 +60,69 @@ export function StoreProvider({ children }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [quickViewArticle, setQuickViewArticle] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const [techToken, setTechToken] = useState(() => {
+    try {
+      return localStorage.getItem('bp_tech_token') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [technicien, setTechnicien] = useState(null);
+
+  const techAuthHeaders = (extra = {}) =>
+    techToken ? { ...extra, Authorization: `Bearer ${techToken}` } : { ...extra };
+
+  const syncCartWithCurrentPricing = async (tokenOverride = techToken) => {
+    setCart((prev) => {
+      if (!prev.length) return prev;
+      const ids = prev.map((i) => i.id);
+      const hdrs = { 'Content-Type': 'application/json' };
+      if (tokenOverride) hdrs.Authorization = `Bearer ${tokenOverride}`;
+      fetch('/api/articles/batch', {
+        method: 'POST',
+        headers: hdrs,
+        body: JSON.stringify({ ids }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d?.items) return;
+          const map = new Map(d.items.map((a) => [Number(a.id), a]));
+          setCart((curr) =>
+            curr.map((item) => {
+              const fresh = map.get(Number(item.id));
+              return fresh
+                ? {
+                    ...item,
+                    prix_vente: Number(fresh.prix_vente),
+                    prix_ancien: fresh.prix_ancien ? Number(fresh.prix_ancien) : null,
+                    is_prix_technicien: Boolean(fresh.is_prix_technicien),
+                  }
+                : item;
+            })
+          );
+        })
+        .catch(() => {});
+      return prev;
+    });
+  };
+
+  const loginTechnicien = (token, techData) => {
+    try {
+      localStorage.setItem('bp_tech_token', token);
+    } catch {}
+    setTechToken(token);
+    setTechnicien(techData);
+    syncCartWithCurrentPricing(token);
+  };
+
+  const logoutTechnicien = () => {
+    try {
+      localStorage.removeItem('bp_tech_token');
+    } catch {}
+    setTechToken('');
+    setTechnicien(null);
+    syncCartWithCurrentPricing('');
+  };
 
   const setLang = (nextLang) => {
     const clean = nextLang === 'ary' ? 'ary' : 'fr';
@@ -89,6 +156,23 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     refreshBootstrap();
   }, []);
+
+  useEffect(() => {
+    if (!techToken) {
+      setTechnicien(null);
+      return;
+    }
+    fetch('/api/technicien/me', { headers: { Authorization: `Bearer ${techToken}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.technicien) {
+          setTechnicien(d.technicien);
+        } else {
+          logoutTechnicien();
+        }
+      })
+      .catch(() => {});
+  }, [techToken]);
 
   useEffect(() => {
     try {
@@ -220,6 +304,11 @@ export function StoreProvider({ children }) {
     setQuickViewArticle,
     notify,
     toasts,
+    techToken,
+    technicien,
+    loginTechnicien,
+    logoutTechnicien,
+    techAuthHeaders,
   };
 
   return (

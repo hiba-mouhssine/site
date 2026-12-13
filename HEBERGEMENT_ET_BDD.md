@@ -39,8 +39,8 @@ npm start
 ## 3. Accès Administration (`/admin`)
 
 - URL : `http://localhost:3000/admin`
-- Identifiant par défaut : `admin`
-- Mot de passe par défaut : `badrphone2026` *(modifiables dans `.env` via `ADMIN_USER` et `ADMIN_PASSWORD`)*
+- Il n'y a **aucun identifiant ni mot de passe par défaut**. Définissez dans `.env` : `ADMIN_USER`, `ADMIN_PASSWORD` (dev) ou `ADMIN_PASSWORD_HASH` (production), `ADMIN_SECRET` et `ADMIN_ACCESS_KEY` (voir `.env.example` et `DEPLOIEMENT.md`).
+- L'ancien mot de passe par défaut est considéré comme compromis : ne le réutilisez pas.
 
 Vous pouvez y gérer vos **Familles**, vos **Articles** (prix, promos, stocks, photos), vos **Commandes clients**, vos **Demandes B2B** et vos **Messages SAV**.
 

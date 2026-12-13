@@ -3,21 +3,116 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-    <title>BADRPHONE | Téléphones, Accessoires &amp; High-Tech au Maroc</title>
+    <meta name="theme-color" content="#0B132B" />
+    <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/webp" href="/logo-badrphone.webp" />
+    <link rel="apple-touch-icon" href="/logo-badrphone.jpg" />
+    <link rel="canonical" href="/" />
+
+    <title>BADRPHONE Agadir | Téléphones, Accessoires &amp; Réparation</title>
     <meta
       name="description"
-      content="BADRPHONE - Boutique en ligne marocaine de téléphones, chargeurs rapides, câbles, écouteurs, batteries externes, smartwatches et accessoires high-tech. Paiement à la livraison partout au Maroc."
+      content="Boutique BADRPHONE à Hay El Mohamadi, Agadir : téléphones, chargeurs rapides, accessoires certifiés et atelier de réparation 7j/7 (10h–23h)."
     />
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BADRPHONE (L'm3aLm)" />
+    <meta property="og:locale" content="fr_MA" />
+    <meta property="og:title" content="BADRPHONE Agadir | Téléphones, Accessoires &amp; Réparation" />
+    <meta
+      property="og:description"
+      content="Boutique BADRPHONE à Hay El Mohamadi, Agadir : téléphones, chargeurs rapides, accessoires certifiés et atelier de réparation 7j/7."
+    />
+    <meta property="og:image" content="/logo-badrphone.webp" />
+    <meta property="og:image:alt" content="Logo BADRPHONE Agadir" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BADRPHONE Agadir | Téléphones, Accessoires &amp; Réparation" />
+    <meta
+      name="twitter:description"
+      content="Téléphones, accessoires certifiés et réparation mobile à Hay El Mohamadi, Agadir."
+    />
+    <meta name="twitter:image" content="/logo-badrphone.webp" />
+
+    <!-- Préchargement LCP & Polices non bloquantes avec font-display: swap -->
+    <link rel="preload" as="image" type="image/webp" href="/images-articles/adaptateur_chargeur_rapide_67w.webp" fetchpriority="high" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+
+    <!-- Données Structurées Schema.org (Rich Snippets Google) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "BADRPHONE",
+            "alternateName": "BADRPHONE L'm3aLm",
+            "url": "/",
+            "inLanguage": ["fr-MA", "ar-MA"],
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "/boutique?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "MobilePhoneStore",
+            "name": "BADRPHONE (L'm3aLm)",
+            "description": "Boutique de téléphonie, accessoires high-tech et atelier de réparation mobile à Hay El Mohamadi, Agadir.",
+            "image": "/logo-badrphone.webp",
+            "telephone": "+212663277887",
+            "priceRange": "DH",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Hay El Mohamadi",
+              "addressLocality": "Agadir",
+              "addressRegion": "Souss-Massa",
+              "addressCountry": "MA"
+            },
+            "openingHoursSpecification": [
+              {
+                "@type": "OpeningHoursSpecification",
+                "dayOfWeek": [
+                  "Monday",
+                  "Tuesday",
+                  "Wednesday",
+                  "Thursday",
+                  "Friday",
+                  "Saturday",
+                  "Sunday"
+                ],
+                "opens": "10:00",
+                "closes": "23:00"
+              }
+            ],
+            "sameAs": [
+              "https://www.instagram.com/badrphonne"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-[#F4F7FB] text-[#0F172A] antialiased">
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/main.jsx" defer></script>
   </body>
 </html>
-

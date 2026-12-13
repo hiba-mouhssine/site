@@ -1,19 +1,59 @@
 import { Router } from 'express';
 import { executeSql, queryAll, queryOne } from '../db.mjs';
+import { optionalTechnicien } from '../auth.mjs';
 import { UNIVERS_CONFIG } from '../sql-parser.mjs';
 import { getCategoryImage, matchProductImage } from '../image-matcher.mjs';
 
 const router = Router();
+router.use(optionalTechnicien);
 
-// Colonnes publiques STRICTES (n'inclut JAMAIS prix_achat_ht)
+// Colonnes publiques STRICTES (n'inclut JAMAIS prix_achat_ht ni exposition directe de prix_technicien)
 const PUBLIC_ARTICLE_COLS = `
   a.id, a.code, a.code_barre, a.libelle, a.slug, a.description, a.specs_json,
-  a.prix_vente, a.prix_ancien, a.stock_reel, a.famille_id, a.marque_id, a.marque_nom,
+  a.prix_vente, a.prix_ancien, a.prix_technicien, a.stock_reel, a.famille_id, a.marque_id, a.marque_nom,
   a.image_url, a.is_featured, a.is_new, a.is_bestseller, a.is_pack, a.is_active, a.date_creation,
   f.libelle AS famille_libelle, f.slug AS famille_slug, f.groupe_univers AS famille_univers
 `;
 
-function formatArticle(row) {
+export function resolveArticlePrice(row, technicien = null) {
+  const basePublic = Number(row.prix_vente || 0);
+  const promoAncien = row.prix_ancien ? Number(row.prix_ancien) : null;
+
+  if (!technicien) {
+    return {
+      prixVente: basePublic,
+      prixAncien: promoAncien,
+      prixPublic: null,
+      isPrixTechnicien: false,
+    };
+  }
+
+  let techPrice = basePublic;
+  const customTech = row.prix_technicien !== null && row.prix_technicien !== undefined ? Number(row.prix_technicien) : null;
+  if (customTech !== null && Number.isFinite(customTech) && customTech > 0) {
+    techPrice = customTech;
+  } else if (Number(technicien.remise_defaut || 0) > 0) {
+    techPrice = Math.max(1, Math.round(basePublic * (1 - Number(technicien.remise_defaut) / 100) * 100) / 100);
+  }
+
+  if (techPrice < basePublic) {
+    return {
+      prixVente: techPrice,
+      prixAncien: basePublic,
+      prixPublic: basePublic,
+      isPrixTechnicien: true,
+    };
+  }
+
+  return {
+    prixVente: techPrice,
+    prixAncien: promoAncien && promoAncien > techPrice ? promoAncien : null,
+    prixPublic: basePublic,
+    isPrixTechnicien: false,
+  };
+}
+
+function formatArticle(row, technicien = null) {
   if (!row) return null;
   let specs = {};
   try {
@@ -21,12 +61,16 @@ function formatArticle(row) {
   } catch {
     specs = {};
   }
-  const prixVente = Number(row.prix_vente || 0);
-  const prixAncien = row.prix_ancien ? Number(row.prix_ancien) : null;
+  const { prixVente, prixAncien, prixPublic, isPrixTechnicien } = resolveArticlePrice(row, technicien);
   const discountPercent =
     prixAncien && prixAncien > prixVente ? Math.round(((prixAncien - prixVente) / prixAncien) * 100) : 0;
   const rawImg = row.image_url ? String(row.image_url) : '';
-  const hasCustomUrl = rawImg && !rawImg.startsWith('/images-articles/') && !rawImg.startsWith('/img/cat/');
+  const hasCustomUrl =
+    rawImg &&
+    !rawImg.startsWith('/images-articles/') &&
+    !rawImg.startsWith('/images-articles-v2/') &&
+    !rawImg.startsWith('/images-services/') &&
+    !rawImg.startsWith('/img/cat/');
   const imageUrl = hasCustomUrl ? rawImg : matchProductImage(row.id, row.code, row.libelle, row.famille_id);
 
   return {
@@ -39,6 +83,8 @@ function formatArticle(row) {
     specs,
     prix_vente: prixVente,
     prix_ancien: prixAncien,
+    prix_public: prixPublic,
+    is_prix_technicien: isPrixTechnicien,
     discount_percent: discountPercent,
     stock_reel: Number(row.stock_reel || 0),
     famille_id: Number(row.famille_id),
@@ -141,7 +187,9 @@ router.get('/home', async (req, res) => {
   try {
     const baseSelect = `SELECT ${PUBLIC_ARTICLE_COLS} FROM articles a JOIN familles f ON f.id = a.famille_id WHERE a.is_active = 1`;
 
-    const [packs, nouveautes, bestsellers, telephones, chargeurs, cables, audioSmartwatch, gaming, blogs] = await Promise.all([
+    const [promos, promoFlaresRaw, packs, nouveautes, bestsellers, telephones, chargeurs, cables, audioSmartwatch, gaming] = await Promise.all([
+      queryAll(`${baseSelect} AND a.prix_ancien IS NOT NULL AND a.prix_ancien > a.prix_vente AND a.stock_reel > 0 ORDER BY a.id DESC LIMIT 20`),
+      queryAll('SELECT * FROM promo_flares WHERE is_active = 1 ORDER BY is_default DESC, ordre ASC, id ASC'),
       queryAll(`${baseSelect} AND (a.is_pack = 1 OR a.prix_ancien IS NOT NULL) AND a.stock_reel > 0 ORDER BY a.is_pack DESC, a.id DESC LIMIT 40`),
       queryAll(`${baseSelect} AND a.is_new = 1 AND a.stock_reel > 0 ORDER BY a.id DESC LIMIT 40`),
       queryAll(`${baseSelect} AND a.is_bestseller = 1 AND a.stock_reel > 0 ORDER BY a.stock_reel DESC, a.id ASC LIMIT 40`),
@@ -150,19 +198,42 @@ router.get('/home', async (req, res) => {
       queryAll(`${baseSelect} AND a.famille_id IN (58, 92, 95, 98, 99) AND a.stock_reel > 0 ORDER BY a.is_featured DESC, a.stock_reel DESC LIMIT 12`),
       queryAll(`${baseSelect} AND a.famille_id IN (91, 62, 76, 81) AND a.stock_reel > 0 ORDER BY a.is_featured DESC, a.id DESC LIMIT 12`),
       queryAll(`${baseSelect} AND a.famille_id IN (75, 77, 72, 74, 78, 83, 87, 89) AND a.stock_reel > 0 ORDER BY a.is_pack DESC, a.prix_vente DESC LIMIT 12`),
-      queryAll('SELECT id, titre, slug, categorie, resume, famille_liee_id, temps_lecture, date_publication FROM blog_articles ORDER BY id ASC LIMIT 4'),
     ]);
 
+    const fmt = (r) => formatArticle(r, req.technicien);
+    const formattedPromos = promos.map(fmt);
+    const promoFlares =
+      formattedPromos.length > 0
+        ? promoFlaresRaw.map((f) => ({
+            id: Number(f.id),
+            badge_fr: f.badge_fr || 'PROMO FLASH',
+            badge_ary: f.badge_ary || 'برومو فلاش',
+            titre_fr: f.titre_fr,
+            titre_ary: f.titre_ary || f.titre_fr,
+            sous_titre_fr: f.sous_titre_fr || '',
+            sous_titre_ary: f.sous_titre_ary || f.sous_titre_fr || '',
+            cta_fr: f.cta_fr || 'Profiter des promos',
+            cta_ary: f.cta_ary || 'استافد من التخفيضات',
+            cta_link: f.cta_link || '/boutique?promo=1',
+            image_url: f.image_url || '',
+            theme: f.theme || 'crimson',
+            is_active: Boolean(Number(f.is_active)),
+            is_default: Boolean(Number(f.is_default)),
+            ordre: Number(f.ordre || 1),
+          }))
+        : [];
+
     res.json({
-      packs: diversifyByImage(packs.map(formatArticle), 10),
-      nouveautes: diversifyByImage(nouveautes.map(formatArticle), 10),
-      bestsellers: diversifyByImage(bestsellers.map(formatArticle), 10),
-      telephones: telephones.map(formatArticle),
-      chargeurs: chargeurs.map(formatArticle),
-      cables: cables.map(formatArticle),
-      audioSmartwatch: audioSmartwatch.map(formatArticle),
-      gaming: gaming.map(formatArticle),
-      blogs,
+      promos: formattedPromos,
+      promoFlares,
+      packs: diversifyByImage(packs.map(fmt), 10),
+      nouveautes: diversifyByImage(nouveautes.map(fmt), 10),
+      bestsellers: diversifyByImage(bestsellers.map(fmt), 10),
+      telephones: telephones.map(fmt),
+      chargeurs: chargeurs.map(fmt),
+      cables: cables.map(fmt),
+      audioSmartwatch: audioSmartwatch.map(fmt),
+      gaming: gaming.map(fmt),
     });
   } catch (err) {
     console.error('/api/home error:', err);
@@ -201,10 +272,26 @@ router.get('/articles/autocomplete', async (req, res) => {
       params
     );
 
-    res.json({ items: rows.map(formatArticle) });
+    res.json({ items: rows.map((r) => formatArticle(r, req.technicien)) });
   } catch (err) {
     console.error('/api/articles/autocomplete error:', err);
     res.status(500).json({ error: 'Erreur autocomplétion.' });
+  }
+});
+
+router.post('/articles/batch', async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 60) : [];
+    if (ids.length === 0) return res.json({ items: [] });
+    const placeholders = ids.map(() => '?').join(',');
+    const rows = await queryAll(
+      `SELECT ${PUBLIC_ARTICLE_COLS} FROM articles a JOIN familles f ON f.id = a.famille_id WHERE a.id IN (${placeholders}) AND a.is_active = 1`,
+      ids
+    );
+    res.json({ items: rows.map((r) => formatArticle(r, req.technicien)) });
+  } catch (err) {
+    console.error('/api/articles/batch error:', err);
+    res.status(500).json({ error: 'Erreur synchronisation panier.' });
   }
 });
 
@@ -299,7 +386,7 @@ router.get('/articles', async (req, res) => {
     );
 
     res.json({
-      items: rows.map(formatArticle),
+      items: rows.map((r) => formatArticle(r, req.technicien)),
       pagination: {
         total,
         page,
@@ -322,7 +409,7 @@ router.get('/articles/:slugOrId', async (req, res) => {
 
     if (!row) return res.status(404).json({ error: 'Article introuvable.' });
 
-    const article = formatArticle(row);
+    const article = formatArticle(row, req.technicien);
     const [avis, similaires] = await Promise.all([
       queryAll('SELECT id, auteur_nom, note, commentaire, date_creation FROM avis_articles WHERE article_id = ? ORDER BY id DESC', [article.id]),
       queryAll(
@@ -336,7 +423,7 @@ router.get('/articles/:slugOrId', async (req, res) => {
     res.json({
       article,
       avis: avis.map((av) => ({ ...av, id: Number(av.id), note: Number(av.note) })),
-      similaires: similaires.map(formatArticle),
+      similaires: similaires.map((r) => formatArticle(r, req.technicien)),
     });
   } catch (err) {
     console.error('/api/articles/:id error:', err);
@@ -447,11 +534,11 @@ router.post('/commandes', async (req, res) => {
     for (const item of items) {
       const aid = Number(item.article_id || item.id);
       const qty = Math.max(1, Math.min(99, Number(item.quantite || item.qty || 1)));
-      const art = await queryOne('SELECT id, code, libelle, prix_vente, stock_reel FROM articles WHERE id = ? AND is_active = 1', [aid]);
+      const art = await queryOne('SELECT id, code, libelle, prix_vente, prix_ancien, prix_technicien, stock_reel FROM articles WHERE id = ? AND is_active = 1', [aid]);
       if (!art) {
         return res.status(400).json({ error: `Article #${aid} introuvable ou indisponible.` });
       }
-      const pu = Number(art.prix_vente);
+      const { prixVente: pu } = resolveArticlePrice(art, req.technicien);
       const lineTotal = Math.round(pu * qty * 100) / 100;
       sousTotal += lineTotal;
       verifiedLines.push({
@@ -473,16 +560,21 @@ router.post('/commandes', async (req, res) => {
     const ymd = now.toISOString().slice(0, 10).replace(/-/g, '');
     const rand = Math.floor(1000 + Math.random() * 9000);
     const numero = `CMD-${ymd}-${rand}`;
+    const numeroFacture = `FAC-${ymd}-${rand}`;
     const dt = now.toISOString().slice(0, 19).replace('T', ' ');
+    const techId = req.technicien?.id ? Number(req.technicien.id) : null;
+    const typeClient = techId ? 'technicien' : 'normal';
 
     await executeSql(
       `INSERT INTO commandes (
-        numero_commande, client_nom, client_telephone, client_email,
+        numero_commande, technicien_id, type_client, client_nom, client_telephone, client_email,
         region_id, ville_id, ville_nom, adresse, notes, mode_paiement,
-        sous_total, frais_livraison, total, acompte_requis, statut, date_creation
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        sous_total, frais_livraison, total, acompte_requis, statut, statut_paiement, montant_paye, numero_facture, date_creation
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         numero,
+        techId,
+        typeClient,
         String(client_nom).trim().slice(0, 120),
         String(client_telephone).trim().slice(0, 40),
         client_email ? String(client_email).trim().slice(0, 120) : null,
@@ -497,6 +589,9 @@ router.post('/commandes', async (req, res) => {
         total,
         acompteRequis,
         'En attente',
+        'Non payée',
+        0,
+        numeroFacture,
         dt,
       ]
     );
@@ -515,16 +610,19 @@ router.post('/commandes', async (req, res) => {
       );
     }
 
-    const whatsappNum = (params.whatsapp || '212600112233').replace(/\D/g, '');
+    const whatsappNum = (params.whatsapp || '212702911187').replace(/\D/g, '');
     const linesText = verifiedLines.map((l) => `- ${l.quantite}x ${l.libelle} (${l.sous_total.toFixed(2)} DH)`).join('\n');
-    const waMsg = `Bonjour BADRPHONE, je confirme ma commande ${numero} :\n${linesText}\nTotal: ${total.toFixed(2)} DH\nNom: ${client_nom}\nVille: ${resolvedVille}\nAdresse: ${adresse}\nTél: ${client_telephone}`;
+    const waMsg = `Bonjour BADRPHONE, je confirme ma commande ${numero}${techId ? ' (Compte Technicien)' : ''} :\n${linesText}\nTotal: ${total.toFixed(2)} DH\nNom: ${client_nom}\nVille: ${resolvedVille}\nAdresse: ${adresse}\nTél: ${client_telephone}`;
 
     res.status(201).json({
       commande: {
         ...createdOrder,
+        id: Number(createdOrder.id),
+        technicien_id: createdOrder.technicien_id ? Number(createdOrder.technicien_id) : null,
         sous_total: Number(createdOrder.sous_total),
         frais_livraison: Number(createdOrder.frais_livraison),
         total: Number(createdOrder.total),
+        montant_paye: Number(createdOrder.montant_paye || 0),
         acompte_requis: Number(createdOrder.acompte_requis),
       },
       lignes: verifiedLines,

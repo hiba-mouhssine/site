@@ -1,111 +1,52 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
-  Award,
-  Wrench,
-  Truck,
-  ShieldCheck,
-  RefreshCw,
-  BookOpen,
   Building2,
   MapPin,
   PhoneCall,
-  Mail,
   Search,
   Heart,
   GitCompareArrows,
   User,
   Package,
   Trash2,
+  Instagram,
+  MessageCircle,
+  Clock,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getBlogPostData, getCatLabel } from '../i18n/darija';
+import { getCatLabel } from '../i18n/darija';
 import ProductCard from '../components/ProductCard';
+import BrandMark, { sortBrandsForShowcase } from '../components/BrandMark';
 
 export function BrandsPage() {
   const { marques, t } = useStore();
+  const ordered = sortBrandsForShowcase(marques);
   return (
-    <div className="bp-container py-6">
-      <div className="bp-gradient-tech rounded-3xl p-8 text-white mb-6">
-        <h1 className="font-display font-extrabold text-3xl">
+    <div className="bp-container py-5 sm:py-6 space-y-5">
+      <div className="bp-gradient-tech rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white">
+        <h1 className="font-display font-extrabold text-xl sm:text-3xl">
           {t(`Nos Marques Partenaires (${marques.length})`, `الماركات ديالنا (${marques.length})`)}
         </h1>
-        <p className="text-sm text-slate-200 mt-2">
+        <p className="text-xs sm:text-sm text-slate-200 mt-1.5 max-w-2xl">
           {t('Toutes les grandes marques de téléphonie, charge rapide et audio disponibles chez BADRPHONE.', 'جميع الماركات المعروفة ديال التيليفونات والشارجورات والصوتيات كاينة عند BADRPHONE.')}
         </p>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5">
-        {marques.map((m) => (
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+        {ordered.map((m) => (
           <Link
             key={m.id}
             to={`/boutique?marque=${encodeURIComponent(m.slug)}`}
-            className="bg-white rounded-xl border border-[#EAECEF] hover:border-[#1D4ED8]/40 hover:shadow-md p-5 text-center transition-all"
+            className="bg-white rounded-2xl border border-[#EAECEF] hover:border-[#1D4ED8]/40 hover:shadow-md p-3.5 sm:p-4 text-center transition-all flex flex-col items-center gap-2 group"
           >
-            <Award className="w-7 h-7 text-[#1D4ED8] mx-auto mb-2" />
-            <div className="font-display font-bold text-sm text-[#0B132B]">{m.nom}</div>
-            <div className="text-xs text-[#64748B] mt-1">{m.nb_articles} {t('produits', 'منتوج')}</div>
+            <BrandMark slug={m.slug} name={m.nom} size="lg" />
+            <div className="font-display font-bold text-xs sm:text-sm text-[#0B132B] group-hover:text-[#1D4ED8] transition-colors">
+              {m.nom}
+            </div>
+            <div className="text-[11px] text-[#64748B]">{m.nb_articles} {t('produits', 'منتوج')}</div>
           </Link>
         ))}
       </div>
-    </div>
-  );
-}
-
-export function ServicesPage() {
-  const { t } = useStore();
-  const [repairArticles, setRepairArticles] = useState([]);
-  useEffect(() => {
-    fetch('/api/articles?famille=105&limit=12')
-      .then((r) => r.json())
-      .then((d) => setRepairArticles(d.items || []));
-  }, []);
-
-  return (
-    <div className="bp-container py-6 space-y-8">
-      <div className="bp-gradient-tech rounded-3xl p-8 sm:p-10 text-white">
-        <h1 className="font-display font-extrabold text-3xl">
-          {t('Services BADRPHONE & Atelier Réparation', 'خدمات BADRPHONE وورشة الإصلاح')}
-        </h1>
-        <p className="text-sm text-slate-200 mt-2 max-w-2xl">
-          {t(
-            'Livraison express partout au Maroc, paiement à la livraison, service après-vente réactif et atelier de réparation téléphonie.',
-            'توصيل سريع لجميع مدن المغرب، الخلاص عند الاستلام، خدمة ما بعد البيع وورشة إصلاح الهواتف وتبديل الباتريات.'
-          )}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {[
-          { icon: Truck, title: t('Livraison Express Maroc', 'توصيل سريع فالمغرب'), desc: t('Expédition 24h à Casablanca et 24h–72h vers toutes les régions.', 'توصيل فـ 24 ساعة فالدار البيضاء ومن 24 تا 72 ساعة لجميع المدن.') },
-          { icon: RefreshCw, title: t('Retours sous 7 jours', 'الاسترجاع فـ 7 أيام'), desc: t('Échange ou remboursement sous 7 jours pour les produits neufs non ouverts.', 'تبديل أو إرجاع فـ 7 أيام للمنتوجات الجداد اللي باقين مسدودين.') },
-          { icon: ShieldCheck, title: t('Garantie & SAV 48h', 'ضمان وخدمة ما بعد البيع'), desc: t('Assistance dédiée sous 48h par téléphone, WhatsApp et en boutique.', 'مرافقة وخدمة سريعة عبر الهاتف والواتساب وفالمحل.') },
-        ].map((s, i) => (
-          <div key={i} className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-2">
-            <s.icon className="w-8 h-8 text-[#1D4ED8]" />
-            <h2 className="font-display font-bold text-lg text-[#0B132B]">{s.title}</h2>
-            <p className="text-sm text-[#475569]">{s.desc}</p>
-          </div>
-        ))}
-      </div>
-
-      {repairArticles.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Wrench className="w-5 h-5 text-[#1D4ED8]" />
-              <h2 className="font-display font-extrabold text-xl text-[#0B132B]">{t('Prestations Atelier & Réparation', 'خدمات الورشة والإصلاح')}</h2>
-            </div>
-            <Link to="/categorie/batteries-telephone-104" className="text-sm font-bold text-[#1D4ED8] hover:underline">
-              {t('Voir aussi nos 61 batteries →', 'شوف حتى 61 باتري عندنا ←')}
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-            {repairArticles.slice(0, 8).map((a) => (
-              <ProductCard key={a.id} article={a} />
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -142,73 +83,6 @@ export function TermsPage() {
         <p>{t('Les présentes conditions régissent les ventes de téléphones, accessoires mobiles et prestations proposées par BADRPHONE au Maroc.', 'هاد الشروط كتحدد قواعد البيع ديال التيليفونات والأكسسوارات والخدمات فالمتجر ديال BADRPHONE فالمغرب.')}</p>
         <p>{t('Tous les prix sont indiqués en Dirhams Marocains (DH) TTC, hors frais de livraison précisés avant la validation.', 'جميع الأتمنة بالدرهم المغربي، ومصاريف التوصيل كتبان قبل ما تأكد الطلبية.')}</p>
       </div>
-    </div>
-  );
-}
-
-export function BlogPage() {
-  const { lang, t } = useStore();
-  const [posts, setPosts] = useState([]);
-  useEffect(() => {
-    fetch('/api/blog').then((r) => r.json()).then((d) => setPosts(d.posts || []));
-  }, []);
-
-  return (
-    <div className="bp-container py-6">
-      <div className="flex items-center gap-3 mb-6">
-        <BookOpen className="w-7 h-7 text-[#1D4ED8]" />
-        <div>
-          <h1 className="font-display font-extrabold text-3xl text-[#0B132B]">{t('Blog & Guides d’Achat', 'المدونة ونصائح الشراء')}</h1>
-          <p className="text-sm text-[#64748B]">{t('Astuces, comparatifs chargeurs, batteries et équipement mobile', 'نصائح ومقارنات للشارجورات والباتريات وأكسسوارات الهواتف')}</p>
-        </div>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-        {posts.map((raw) => {
-          const p = getBlogPostData(raw, lang);
-          return (
-            <Link key={p.id} to={`/blog/${p.slug}`} className="bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#1D4ED8] p-6 flex flex-col justify-between transition-all">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-bold">{p.categorie}</span>
-                <h2 className="font-display font-bold text-lg text-[#0B132B] mt-3">{p.titre}</h2>
-                <p className="text-sm text-[#475569] mt-2">{p.resume}</p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-[#F1F5F9] text-xs font-bold text-[#1D4ED8]">
-                {t(`Lire (${p.temps_lecture}) →`, `قرا المقال (${p.temps_lecture}) ←`)}
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-export function BlogPostPage() {
-  const { lang, t } = useStore();
-  const { slug } = useParams();
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    fetch(`/api/blog/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null)).then(setData);
-  }, [slug]);
-
-  if (!data?.post) return <div className="max-w-4xl mx-auto px-4 py-12 text-center">{t('Chargement...', 'جاري التحميل...')}</div>;
-  const post = getBlogPostData(data.post, lang);
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-10 space-y-8">
-      <article className="bg-white rounded-3xl border border-[#E2E8F0] p-8 space-y-4">
-        <span className="px-3 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-bold">{post.categorie}</span>
-        <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#0B132B]">{post.titre}</h1>
-        <p className="text-xs text-[#64748B]">{post.date_publication} • {post.temps_lecture}</p>
-        <p className="text-base text-[#334155] leading-relaxed pt-2">{post.contenu}</p>
-      </article>
-      {data.articles_lies?.length > 0 && (
-        <div>
-          <h2 className="font-display font-bold text-xl text-[#0B132B] mb-4">{t('Produits recommandés pour ce guide', 'منتوجات مناسبة لهاد المقال')}</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {data.articles_lies.map((a) => <ProductCard key={a.id} article={a} />)}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -296,14 +170,32 @@ export function ContactPage() {
     <div className="bp-container py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-5 space-y-4">
         <div className="bg-[#0B132B] text-white rounded-3xl p-6 space-y-4">
-          <h1 className="font-display font-extrabold text-2xl">{t('Contact & Magasins', 'التواصل والمحلات ديالنا')}</h1>
-          <p className="text-xs text-slate-300">{t('Notre équipe vous accompagne avant et après votre achat.', 'الفريق ديالنا راه ديما موجود باش يعاونك قبل وبعد الشراء.')}</p>
+          <h1 className="font-display font-extrabold text-2xl">{t('Contact & Boutique', 'التواصل والمتجر ديالنا')}</h1>
+          <p className="text-xs text-slate-300">{t("BADRPHONE (L'm3aLm) — Vente téléphones, accessoires & Atelier Réparation (Lun – Dim : 10h00 – 23h00).", 'متجر BADRPHONE (المعلم) — بيع التيليفونات، الأكسسوارات وإصلاح الهواتف (الإثنين – الأحد : 10:00 – 23:00).')}</p>
           <div className="space-y-3 text-sm">
-            <div className="flex items-center gap-2.5"><PhoneCall className="w-4 h-4 text-[#22D3EE]" /> <span dir="ltr">{parametres.telephone}</span></div>
-            <div className="flex items-center gap-2.5"><Mail className="w-4 h-4 text-[#22D3EE]" /> {parametres.email_support}</div>
-            <div className="flex items-start gap-2.5 text-xs"><MapPin className="w-4 h-4 text-[#22D3EE] shrink-0" /> {parametres.adresse_casa}</div>
-            <div className="flex items-start gap-2.5 text-xs"><MapPin className="w-4 h-4 text-[#22D3EE] shrink-0" /> {parametres.adresse_rabat}</div>
-            <div className="flex items-start gap-2.5 text-xs"><MapPin className="w-4 h-4 text-[#22D3EE] shrink-0" /> {parametres.adresse_marrakech}</div>
+            <a href={`tel:${(parametres.telephone || '+212663277887').replace(/\s+/g, '')}`} className="flex items-center gap-2.5 hover:text-[#38BDF8]">
+              <PhoneCall className="w-4 h-4 text-[#22D3EE]" /> <span dir="ltr">{parametres.telephone || '+212 6 63 27 78 87'}</span>
+            </a>
+            <div className="flex items-start gap-2.5 text-xs"><MapPin className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" /> {parametres.adresse_agadir || 'Hay El Mohamadi, Agadir, Maroc'}</div>
+            <div className="flex items-start gap-2.5 text-xs"><Clock className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" /> {t('Du lundi au dimanche : 10h00 – 23h00', 'من الإثنين للأحد : من 10:00 صباحاً حتى 23:00 ليلاً')}</div>
+          </div>
+          <div className="pt-2 flex flex-wrap gap-2.5">
+            <a
+              href={`https://wa.me/${(parametres.whatsapp || '212702911187').replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] text-white font-bold text-xs"
+            >
+              <MessageCircle className="w-4 h-4" /> WhatsApp
+            </a>
+            <a
+              href={parametres.instagram || 'https://www.instagram.com/badrphonne'}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white font-bold text-xs"
+            >
+              <Instagram className="w-4 h-4" /> <span dir="ltr">{parametres.instagram_handle || '@badrphonne'}</span>
+            </a>
           </div>
         </div>
       </div>
@@ -512,9 +404,6 @@ export function AccountPage() {
             <p className="text-xs text-[#64748B]">{t('Consultez vos commandes via votre numéro de téléphone', 'شوف الطلبيات ديالك بنمرة التيليفون')}</p>
           </div>
         </div>
-        <Link to="/admin" className="px-4 py-2 rounded-xl bg-[#0B132B] text-white text-xs font-bold">
-          {t('Accès Back-Office Admin →', 'دخول الإدارة ←')}
-        </Link>
       </div>
 
       <div className="bg-white rounded-3xl border border-[#E2E8F0] p-7">

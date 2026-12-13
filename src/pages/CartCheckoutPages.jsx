@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2, Plus, Minus, ArrowRight, ShoppingBag, Truck, ShieldCheck, CheckCircle2, MessageCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import OrderDocumentModal from '../components/OrderDocumentModal';
 import { getCatLabel } from '../i18n/darija';
 import ProductVisual from '../components/ProductVisual';
 
@@ -86,8 +87,9 @@ export function CartPage() {
 }
 
 export function CheckoutPage() {
-  const { cart, cartSummary, clearCart, regions, parametres, notify, t, formatPrice } = useStore();
+  const { cart, cartSummary, clearCart, regions, parametres, notify, t, formatPrice, technicien, techAuthHeaders } = useStore();
   const [villes, setVilles] = useState([]);
+  const [docModal, setDocModal] = useState(null);
   const [form, setForm] = useState({
     client_nom: '',
     client_telephone: '',
@@ -99,6 +101,17 @@ export function CheckoutPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
+
+  useEffect(() => {
+    if (technicien) {
+      setForm((prev) => ({
+        ...prev,
+        client_nom: prev.client_nom || technicien.boutique_nom || technicien.nom || '',
+        client_telephone: prev.client_telephone || technicien.telephone || '',
+        adresse: prev.adresse || technicien.adresse || '',
+      }));
+    }
+  }, [technicien]);
 
   useEffect(() => {
     const url = form.region_id ? `/api/villes?region_id=${form.region_id}` : '/api/villes';
@@ -120,7 +133,7 @@ export function CheckoutPage() {
     try {
       const res = await fetch('/api/commandes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: techAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           ...form,
           ville_nom: selectedVille?.libelle || '',
@@ -189,7 +202,21 @@ export function CheckoutPage() {
             >
               {t('Suivre ma commande', 'تبع الطلبية ديالي')}
             </Link>
+            <button
+              type="button"
+              onClick={() => setDocModal({ order: { ...receipt.commande, lignes: receipt.lignes }, mode: 'facture' })}
+              className="px-5 py-3 rounded-xl bg-[#1D4ED8] text-white font-bold text-sm cursor-pointer"
+            >
+              {t('Facture / Bon de commande', 'فاتورة / وصل طلب')}
+            </button>
           </div>
+          {docModal && (
+            <OrderDocumentModal
+              order={docModal.order}
+              initialMode={docModal.mode}
+              onClose={() => setDocModal(null)}
+            />
+          )}
         </div>
       </div>
     );
